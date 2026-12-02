@@ -9,6 +9,7 @@ import { UI } from './ui.js';
 import { updateEnvironment } from './env.js';
 import { makeBots, COLORS } from './names.js';
 import { MenuStage } from './levels/menuStage.js';
+import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
 import { MeteorMayhem } from './levels/meteorMayhem.js';
 import { SummitStar } from './levels/summitStar.js';
@@ -24,7 +25,7 @@ const TOTAL_PLAYERS = 24;
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {
-  const def = { name: 'You', color: '#ff5fa2', hat: 'party', muted: false };
+  const def = { name: 'You', color: '#ffd23f', hat: 'party', muted: false };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
@@ -107,14 +108,14 @@ export class Game {
         saveSettings(s);
         this.refreshPreview();
       },
-      onPlay: () => this.startTournament(),
+      onPlay: () => this.enterLobby(),
     });
     this.input.onUnlock = () => {
       if (this.ignoreUnlock) {
         this.ignoreUnlock = false;
         return;
       }
-      if ((this.state === 'play' || this.state === 'countdown') && !this.paused) this.togglePause();
+      if ((this.state === 'play' || this.state === 'countdown' || this.state === 'lobby') && !this.paused) this.togglePause();
     };
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -191,6 +192,7 @@ export class Game {
     this.ui.hideIntro();
     this.ui.setHud(false);
     this.ui.spectate(null);
+    this.ui.lobbyMsg(null);
     this.ui.clearFeed();
     this.input.wantLock = false;
     this.releaseLock();
@@ -231,12 +233,116 @@ export class Game {
     this.sound.pop(0.6);
   }
 
+  // ------------------------------------------------------------------ lobby
+
+  /** The pre-game lobby: run around while the other players drop in, then the tournament starts. */
+  enterLobby() {
+    this.sound.init();
+    this.sound.setMuted(this.settings.muted);
+    this.sound.startMusic();
+    this.paused = false;
+    this.ui.hide('menu');
+    this.ui.hide('results');
+    this.ui.hide('pause');
+    this.ui.hideIntro();
+    this.ui.clearFeed();
+    this.ui.spectate(null);
+    this.setLevel(new Lobby(this));
+    const L = this.level;
+    const player = this.playerParticipant();
+    this.participants = [player];
+    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name]);
+    this.playerChar = this.makeChar(player);
+    this.playerChar.place(0, 0.6, 12.4, Math.PI);
+    if (this.auto) this.playerChar.brain = new Brain(this.playerChar, L, 'lobby');
+    for (let i = 0; i < 5; i++) this.lobbyJoin(false);
+    this.lobbyJoinT = 1.2;
+    this.lobbyCountdown = null;
+    this.lastCount = 0;
+    this.spectating = false;
+    this.spectateAt = null;
+    this.state = 'lobby';
+    this.stateTime = 0;
+    this.ui.setHud(true);
+    this.ui.hint(true);
+    this.ui.lobbyMsg('Explore while players join · press Enter to start now');
+    this.input.wantLock = true;
+    this.cam.snap(this.playerChar.pos, Math.PI);
+    this.cam.pitch = 0.3;
+    this.updateLobbyHud();
+  }
+
+  lobbyJoin(drop = true, quiet = false) {
+    const p = this.lobbyQueue.shift();
+    if (!p) return;
+    this.participants.push(p);
+    const c = this.makeChar(p);
+    const spot = this.level.randomSpot();
+    c.place(spot.x, drop ? rand(8, 12) : 0.6, spot.z, rand(0, TAU));
+    c.brain = new Brain(c, this.level, 'lobby');
+    if (drop && !quiet) {
+      this.ui.feed(`${p.name} joined`, p.color);
+      this.sfx('pop', c);
+    }
+  }
+
+  updateLobby(dt) {
+    const L = this.level;
+    for (const c of this.chars) {
+      if (c.pos.y > L.killY) continue;
+      const s = L.randomSpot();
+      c.place(s.x, 7, s.z, c.facing);
+      c.invuln = 1;
+      if (c.brain) c.brain.goal = null;
+      if (c.isPlayer) this.sound.pop();
+    }
+    if (this.lobbyCountdown === null) {
+      const rush = this.input.pressed('Enter');
+      if (rush) while (this.lobbyQueue.length) this.lobbyJoin(true, true);
+      this.lobbyJoinT -= dt;
+      if (this.lobbyJoinT <= 0 && this.lobbyQueue.length) {
+        this.lobbyJoin(true);
+        this.lobbyJoinT = rand(0.35, 1.0);
+      }
+      if (!this.lobbyQueue.length) {
+        this.lobbyCountdown = rush ? 3.5 : 6;
+        this.lastCount = 0;
+        this.ui.big('LOBBY FULL!', { cls: 'good', dur: 1.6, sub: 'Get ready…' });
+        this.ui.lobbyMsg('Round 1 is about to start!');
+        this.sound.qualify();
+      }
+    } else {
+      this.lobbyCountdown -= dt;
+      const n = Math.ceil(this.lobbyCountdown);
+      if (n <= 3 && n > 0 && n !== this.lastCount) {
+        this.lastCount = n;
+        this.ui.big(String(n), { cls: 'count', dur: 0.9 });
+        this.sound.beep(false);
+      }
+      if (this.lobbyCountdown <= 0) {
+        this.startTournament();
+        return;
+      }
+    }
+    this.updateLobbyHud();
+  }
+
+  updateLobbyHud() {
+    const timer = this.lobbyCountdown === null ? 'Waiting' : formatTime(this.lobbyCountdown);
+    this.ui.setTop('Lobby', `Players ${this.participants.length} / ${TOTAL_PLAYERS}`, timer);
+  }
+
   startTournament() {
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
-    const player = this.playerParticipant();
-    this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name])];
+    if (this.state === 'lobby' && this.participants.length === TOTAL_PLAYERS) {
+      for (const p of this.participants) p.out = false;
+    } else {
+      const player = this.playerParticipant();
+      this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name])];
+    }
+    this.ui.lobbyMsg(null);
     this.round = 0;
     this.ui.hide('menu');
     this.ui.hide('results');
@@ -265,7 +371,7 @@ export class Game {
         new THREE.MeshStandardMaterial({ color: '#ffe14d', emissive: '#ffb800', emissiveIntensity: 0.5, roughness: 0.4 }),
       );
       arrow.rotation.x = Math.PI;
-      arrow.position.y = 2.1;
+      arrow.position.y = 2.4;
       this.playerChar.root.add(arrow);
       this.marker = arrow;
     } else this.marker = null;
@@ -343,6 +449,11 @@ export class Game {
         this.simulate(dt);
         this.updateMenuCamera();
         break;
+      case 'lobby':
+        this.simulate(dt);
+        this.updateLobby(dt);
+        if (this.state === 'lobby') this.updateFollowCamera(dt);
+        break;
       case 'intro': {
         this.simulate(dt);
         const dur = 4.6;
@@ -417,7 +528,7 @@ export class Game {
       const show = this.state === 'intro' || this.state === 'countdown' || (this.state === 'play' && this.stateTime < 3);
       this.marker.visible = show;
       if (show) {
-        this.marker.position.y = 2.1 + Math.abs(Math.sin(t * 5)) * 0.35;
+        this.marker.position.y = 2.4 + Math.abs(Math.sin(t * 5)) * 0.35;
         this.marker.rotation.y += dt * 3;
       }
     }
@@ -619,7 +730,7 @@ export class Game {
             : 'What a show!',
         list: champ ? [{ name: champ.name, color: champ.color, isPlayer: champ.isPlayer }] : [],
         buttons: [
-          { label: 'Play again', primary: true, action: () => this.startTournament() },
+          { label: 'Play again', primary: true, action: () => this.enterLobby() },
           { label: 'Main menu', action: () => this.enterMenu() },
         ],
       });
@@ -628,12 +739,12 @@ export class Game {
     }
     const next = ROUNDS[this.round + 1].Level.title;
     const playerIn = pc && q.includes(pc);
-    const sub = `${q.length} of ${this.chars.length} wobblers advance to Round ${this.round + 2}: ${next}`;
+    const sub = `${q.length} of ${this.chars.length} bananas advance to Round ${this.round + 2}: ${next}`;
     const buttons = playerIn
       ? [{ label: 'Next round', primary: true, auto: true, action: () => this.nextRound() }]
       : [
           { label: 'Keep watching', primary: true, auto: !pc, action: () => this.nextRound() },
-          { label: 'Play again', action: () => this.startTournament() },
+          { label: 'Play again', action: () => this.enterLobby() },
           { label: 'Main menu', action: () => this.enterMenu() },
         ];
     this.ui.results({
@@ -655,7 +766,7 @@ export class Game {
   }
 
   togglePause() {
-    if (!['intro', 'countdown', 'play', 'roundEnd'].includes(this.state)) return;
+    if (!['lobby', 'intro', 'countdown', 'play', 'roundEnd'].includes(this.state)) return;
     this.paused = !this.paused;
     this.ui.toggle('pause', this.paused);
     if (this.paused) {

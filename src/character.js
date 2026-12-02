@@ -121,60 +121,126 @@ function addHat(parent, hat, accent) {
   }
 }
 
-/** Builds the round, squishy "wobbler" mesh. Origin = centre of the physics sphere. */
+// ---- Banana body shape (squash-group space; origin = centre of the physics sphere) ----
+const BAN_Y0 = -0.4; // bottom tip
+const BAN_Y1 = 0.92; // top, where the stem starts
+const BAN_R = 0.25; // widest radius
+const BAN_BEND = 0.24; // how far the ends curve to one side
+const banU = (y) => (y - BAN_Y0) / (BAN_Y1 - BAN_Y0);
+const banR = (u) => BAN_R * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.45);
+const banX = (u) => -BAN_BEND * (2 * u - 1) ** 2 + BAN_BEND / 3;
+/** Lean of the banana's centreline at u (radians about Z). */
+const banLean = (u) => Math.atan((4 * BAN_BEND * (2 * u - 1)) / (BAN_Y1 - BAN_Y0));
+
+function bananaGeometry() {
+  const pts = [new THREE.Vector2(0, BAN_Y0)];
+  const rows = 26;
+  for (let i = 1; i < rows; i++) {
+    const u = i / rows;
+    pts.push(new THREE.Vector2(banR(u), BAN_Y0 + u * (BAN_Y1 - BAN_Y0)));
+  }
+  pts.push(new THREE.Vector2(0, BAN_Y1));
+  const segs = 40;
+  const g = new THREE.LatheGeometry(pts, segs);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Five soft ridges along the peel, then bend the whole thing into a curve.
+    const th = Math.atan2(z, x);
+    const k = 1 + 0.05 * Math.cos(5 * (th - Math.PI / 2));
+    pos.setXYZ(i, x * k + banX(banU(y)), y, z * k);
+  }
+  g.computeVertexNormals();
+  // Lathe duplicates the seam column; average its normals so no crease shows.
+  const nrm = g.attributes.normal;
+  const n = pts.length;
+  for (let j = 0; j < n; j++) {
+    const a = j;
+    const b = segs * n + j;
+    const nx = nrm.getX(a) + nrm.getX(b);
+    const ny = nrm.getY(a) + nrm.getY(b);
+    const nz = nrm.getZ(a) + nrm.getZ(b);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nrm.setXYZ(a, nx / l, ny / l, nz / l);
+    nrm.setXYZ(b, nx / l, ny / l, nz / l);
+  }
+  return g;
+}
+
+/** A point on the front of the banana: lx = sideways offset from the centreline, at height y. */
+function bananaFront(lx, y, out = 1) {
+  const u = banU(y);
+  const r = banR(u);
+  const z = Math.sqrt(Math.max(0.0001, r * r - lx * lx));
+  return new THREE.Vector3(banX(u) + lx, y, z * out);
+}
+
+/** Builds a banana character with arms and legs. Origin = centre of the physics sphere. */
 export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   const root = new THREE.Group();
   const tilt = new THREE.Group();
   root.add(tilt);
   const squash = new THREE.Group();
   tilt.add(squash);
-  // The round body sits up on short legs; face and hat ride along with it.
-  const torso = new THREE.Group();
-  torso.position.y = 0.1;
-  torso.scale.setScalar(0.82);
-  squash.add(torso);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 });
-  const body = new THREE.Mesh(geo('body', () => new THREE.SphereGeometry(0.58, 32, 22)), bodyMat);
-  body.scale.set(1, 0.93, 1);
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.48 });
+  const body = new THREE.Mesh(geo('banana', bananaGeometry), bodyMat);
   body.castShadow = true;
-  torso.add(body);
+  squash.add(body);
 
-  const bellyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(WHITE, 0.6), roughness: 0.5 });
-  const belly = new THREE.Mesh(geo('belly', () => new THREE.SphereGeometry(0.4, 22, 16)), bellyMat);
-  belly.scale.set(0.95, 0.85, 0.6);
-  belly.position.set(0, -0.17, 0.33);
-  torso.add(belly);
+  // Dark ends: a little tip at the bottom and a stem at the top.
+  const brown = mat('#5a3d1e', { roughness: 0.7 });
+  const tip = new THREE.Mesh(geo('bantip', () => new THREE.SphereGeometry(0.055, 10, 8)), brown);
+  tip.position.set(banX(0.02), BAN_Y0 + 0.03, 0);
+  squash.add(tip);
+  const stem = new THREE.Group();
+  const lean = banLean(1);
+  stem.position.set(banX(0.985), BAN_Y1 - 0.03, 0);
+  stem.rotation.z = lean;
+  const stalk = new THREE.Mesh(geo('banstem', () => new THREE.CylinderGeometry(0.04, 0.06, 0.18, 8)), mat('#8a6a32', { roughness: 0.7 }));
+  stalk.position.y = 0.09;
+  const cap = new THREE.Mesh(geo('bancap', () => new THREE.CylinderGeometry(0.05, 0.045, 0.04, 8)), brown);
+  cap.position.y = 0.19;
+  stem.add(stalk, cap);
+  squash.add(stem);
 
   const eyeWhite = mat('#ffffff', { roughness: 0.25 });
   const dark = mat('#1d1b2e', { roughness: 0.3 });
   const eyes = [];
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
-    eye.position.set(s * 0.19, 0.13, 0.49);
+    const p = bananaFront(s * 0.1, 0.42);
+    eye.position.copy(p).setZ(p.z - 0.02);
+    eye.rotation.y = Math.atan2(s * 0.1, p.z) * 0.8;
+    eye.scale.setScalar(0.72);
     const w = new THREE.Mesh(geo('eyeW', () => new THREE.SphereGeometry(0.14, 16, 12)), eyeWhite);
     w.scale.set(1, 1.2, 0.75);
-    const p = new THREE.Mesh(geo('pupil', () => new THREE.SphereGeometry(0.072, 12, 10)), dark);
-    p.position.set(0, 0.0, 0.085);
-    p.scale.set(1, 1.15, 0.6);
+    const pu = new THREE.Mesh(geo('pupil', () => new THREE.SphereGeometry(0.072, 12, 10)), dark);
+    pu.position.set(0, 0.0, 0.085);
+    pu.scale.set(1, 1.15, 0.6);
     const shine = new THREE.Mesh(geo('shine', () => new THREE.SphereGeometry(0.024, 8, 6)), eyeWhite);
     shine.position.set(0.025, 0.04, 0.125);
-    eye.add(w, p, shine);
-    torso.add(eye);
+    eye.add(w, pu, shine);
+    squash.add(eye);
     eyes.push(eye);
   }
 
   const smile = new THREE.Mesh(geo('smile', () => new THREE.TorusGeometry(0.075, 0.022, 6, 14, Math.PI)), dark);
   smile.rotation.z = Math.PI;
-  smile.position.set(0, -0.05, 0.572);
-  torso.add(smile);
+  smile.position.copy(bananaFront(0, 0.25)).add(new THREE.Vector3(0, 0, -0.005));
+  smile.scale.setScalar(0.8);
+  squash.add(smile);
 
   const cheekMat = mat('#ff8fb1', { roughness: 0.6 });
   for (const s of [-1, 1]) {
     const cheek = new THREE.Mesh(geo('cheek', () => new THREE.SphereGeometry(0.075, 10, 8)), cheekMat);
-    cheek.scale.set(1, 0.6, 0.4);
-    cheek.position.set(s * 0.33, -0.03, 0.47);
-    torso.add(cheek);
+    cheek.scale.set(0.85, 0.55, 0.35);
+    const p = bananaFront(s * 0.165, 0.3);
+    cheek.position.copy(p);
+    cheek.rotation.y = Math.atan2(s * 0.2, p.z);
+    squash.add(cheek);
   }
 
   const limbMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.82), roughness: 0.45 });
@@ -185,7 +251,7 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   const legs = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group();
-    hip.position.set(s * 0.17, -0.25, 0);
+    hip.position.set(banX(banU(-0.25)) + s * 0.12, -0.25, 0);
     const leg = new THREE.Mesh(geo('leg', () => new THREE.CapsuleGeometry(0.075, 0.12, 4, 10)), limbMat);
     leg.position.y = -0.11;
     leg.castShadow = true;
@@ -202,7 +268,8 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   const arms = [];
   for (const s of [-1, 1]) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(s * 0.4, 0.06, 0);
+    const su = banU(0.15);
+    shoulder.position.set(banX(su) + s * (banR(su) + 0.03), 0.15, 0);
     const arm = new THREE.Mesh(geo('arm', () => new THREE.CapsuleGeometry(0.062, 0.17, 4, 10)), limbMat);
     arm.position.y = -0.13;
     arm.castShadow = true;
@@ -215,8 +282,18 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
     arms.push(shoulder);
   }
 
-  const prop = addHat(torso, hat, accent);
-  return { root, tilt, squash, torso, body, eyes, legs, arms, prop };
+  // Hats were designed for a ball-topped head; shrink them and perch them on the tip.
+  const hu = banU(0.86);
+  const hatPivot = new THREE.Group();
+  hatPivot.position.set(banX(hu), 0.86, 0);
+  hatPivot.rotation.z = banLean(hu) * 0.8;
+  squash.add(hatPivot);
+  const hatGroup = new THREE.Group();
+  hatGroup.position.y = -0.54 * 0.62;
+  hatGroup.scale.setScalar(0.62);
+  hatPivot.add(hatGroup);
+  const prop = addHat(hatGroup, hat, accent);
+  return { root, tilt, squash, body, eyes, legs, arms, prop };
 }
 
 function makeNameTag(name, isPlayer) {
@@ -271,7 +348,7 @@ export class Character {
     this.mesh = buildWobbler(participant.color, participant.hat, participant.accent);
     this.root = this.mesh.root;
     this.tag = makeNameTag(participant.name, this.isPlayer);
-    this.tag.position.y = 1.35;
+    this.tag.position.y = 1.65;
     this.root.add(this.tag);
 
     this.pos = new THREE.Vector3();

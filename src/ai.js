@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, rand, dampAngle, TAU } from './utils.js';
+import { clamp, lerp, rand, pick, dampAngle, TAU } from './utils.js';
 
 const _p = new THREE.Vector3();
 
@@ -32,6 +32,7 @@ export class Brain {
     this.retarget = 0;
     this.react = 0;
     this.pending = false;
+    this.idle = 0;
   }
 
   onRespawn() {
@@ -52,6 +53,7 @@ export class Brain {
     c.move.set(0, 0, 0);
     if (!c.active || c.frozen || c.eliminated) return;
     if (this.mode === 'menu' || this.mode === 'preview') this.updateMenu(dt);
+    else if (this.mode === 'lobby') this.updateLobby(dt);
     else if (this.mode === 'survival') this.updateSurvival(dt);
     else if (c.finished) this.updateCelebrate(dt);
     else this.updateRace(dt);
@@ -315,6 +317,38 @@ export class Brain {
   }
 
   // ---------------------------------------------------------------- menu
+
+  /** Lobby: wander about, stop for a bit, hop around and sometimes go play on a bounce pad. */
+  updateLobby(dt) {
+    const c = this.c;
+    const L = this.L;
+    this.hopTimer -= dt;
+    this.retarget -= dt;
+    if (c.state === 'stun') return;
+    if (this.idle > 0) {
+      this.idle -= dt;
+      if (this.hopTimer <= 0) {
+        this.hopTimer = rand(1.2, 4);
+        c.jump();
+      }
+      return;
+    }
+    const arrived = this.goal && Math.hypot(this.goal.x - c.pos.x, this.goal.z - c.pos.z) < 0.8;
+    if (!this.goal || this.retarget <= 0 || arrived) {
+      if (arrived && Math.random() < 0.5) this.idle = rand(0.6, 2.4);
+      this.goal = L.pads && Math.random() < 0.3 ? pick(L.pads).clone() : L.randomSpot();
+      this.retarget = rand(2.5, 6);
+    }
+    const dx = this.goal.x - c.pos.x;
+    const dz = this.goal.z - c.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    c.move.set((dx / d) * 0.8, 0, (dz / d) * 0.8);
+    if (this.hopTimer <= 0) {
+      this.hopTimer = rand(2, 6);
+      if (Math.random() < 0.2) c.dive();
+      else c.jump();
+    }
+  }
 
   updateMenu(dt) {
     const c = this.c;

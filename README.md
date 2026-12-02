@@ -1,6 +1,6 @@
 # Wobble Rumble
 
-A 3D party-royale obstacle game that runs in the browser. You and 23 bots race, survive and scramble through three rounds. Only one wobbler takes the crown.
+A 3D party-royale obstacle game that runs in the browser. You and 23 bots, all of you bananas with arms and legs, race, survive and scramble through three rounds. Only one banana takes the crown.
 
 Built with [three.js](https://threejs.org/), which is vendored in `vendor/`. It uses plain ES modules, so there's no build step and nothing to install.
 
@@ -41,8 +41,12 @@ The game is played with a keyboard and mouse.
 
 Tips:
 - Dive while you're in the air to stretch a jump.
-- Diving into another wobbler knocks them over.
+- Diving into another banana knocks them over.
 - You can stand on other players' heads.
+
+## The lobby
+
+After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Climb the cake in the middle, use the bounce pads (one launches you onto the lookout tower) and practise jumping the spinner. When all 24 players are in, a short countdown starts Round 1. Press **Enter** to skip the wait.
 
 ## The rounds
 
@@ -62,7 +66,7 @@ src/
   main.js             entry point
   game.js             tournament flow, rounds, camera and HUD wiring
   physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
-  character.js        wobbler model (round body, arms, legs), movement, tackles
+  character.js        banana model (curved body, arms, legs), movement, tackles
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera with wall avoidance
   input.js            keyboard and mouse
@@ -73,7 +77,8 @@ src/
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
-    menuStage.js      lobby island
+    menuStage.js      island behind the main menu
+    lobby.js          pre-game lobby plaza
     wobbleRun.js      round 1
     meteorMayhem.js   round 2
     summitStar.js     round 3
@@ -88,7 +93,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=4`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=5`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

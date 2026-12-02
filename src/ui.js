@@ -126,6 +126,12 @@ export class UI {
     while (box.children.length > 6) box.lastChild.remove();
   }
 
+  lobbyMsg(text) {
+    const el = this.$('lobby-msg');
+    el.classList.toggle('hidden', !text);
+    if (text) el.textContent = text;
+  }
+
   hint(on) {
     this.$('hint').classList.toggle('fade', !on);
   }
