@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -52,6 +52,13 @@
       <div class="menu-brand">
         <h1 class="logo"><span class="w1">LMAO</span><span class="w2">beans</span></h1>
         <p class="tagline">24 bananas · 3 rounds · Ranked up to Master</p>
+      </div>
+
+      <div id="version-chip" class="version-chip" data-state="checking">
+        <span class="vc-dot" aria-hidden="true"></span>
+        <span class="vc-label" role="status">Checking version…</span>
+        <button class="vc-btn" type="button" aria-expanded="false">Details</button>
+        <div class="vc-pop"></div>
       </div>
 
       <div class="play-box">
@@ -265,34 +272,35 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=13",
-          "./src/ai.js": "./src/ai.js?v=13",
-          "./src/audio.js": "./src/audio.js?v=13",
-          "./src/camera.js": "./src/camera.js?v=13",
-          "./src/character.js": "./src/character.js?v=13",
-          "./src/env.js": "./src/env.js?v=13",
-          "./src/game.js": "./src/game.js?v=13",
-          "./src/health.js": "./src/health.js?v=13",
-          "./src/input.js": "./src/input.js?v=13",
-          "./src/materials.js": "./src/materials.js?v=13",
-          "./src/names.js": "./src/names.js?v=13",
-          "./src/net.js": "./src/net.js?v=13",
-          "./src/netmatch.js": "./src/netmatch.js?v=13",
-          "./src/particles.js": "./src/particles.js?v=13",
-          "./src/physics.js": "./src/physics.js?v=13",
-          "./src/ranked.js": "./src/ranked.js?v=13",
-          "./src/ui.js": "./src/ui.js?v=13",
-          "./src/utils.js": "./src/utils.js?v=13",
-          "./src/viewguard.js": "./src/viewguard.js?v=13",
-          "./src/levels/bananaSplit.js": "./src/levels/bananaSplit.js?v=13",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=13",
-          "./src/levels/level.js": "./src/levels/level.js?v=13",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=13",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=13",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=13",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=13",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=13",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=13"
+          "./src/main.js": "./src/main.js?v=14",
+          "./src/ai.js": "./src/ai.js?v=14",
+          "./src/audio.js": "./src/audio.js?v=14",
+          "./src/camera.js": "./src/camera.js?v=14",
+          "./src/character.js": "./src/character.js?v=14",
+          "./src/env.js": "./src/env.js?v=14",
+          "./src/game.js": "./src/game.js?v=14",
+          "./src/health.js": "./src/health.js?v=14",
+          "./src/input.js": "./src/input.js?v=14",
+          "./src/materials.js": "./src/materials.js?v=14",
+          "./src/names.js": "./src/names.js?v=14",
+          "./src/net.js": "./src/net.js?v=14",
+          "./src/netmatch.js": "./src/netmatch.js?v=14",
+          "./src/particles.js": "./src/particles.js?v=14",
+          "./src/physics.js": "./src/physics.js?v=14",
+          "./src/ranked.js": "./src/ranked.js?v=14",
+          "./src/ui.js": "./src/ui.js?v=14",
+          "./src/utils.js": "./src/utils.js?v=14",
+          "./src/version.js": "./src/version.js?v=14",
+          "./src/viewguard.js": "./src/viewguard.js?v=14",
+          "./src/levels/bananaSplit.js": "./src/levels/bananaSplit.js?v=14",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=14",
+          "./src/levels/level.js": "./src/levels/level.js?v=14",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=14",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=14",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=14",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=14",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=14",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=14"
         }
       }
     </script>

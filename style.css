@@ -236,7 +236,7 @@ kbd {
 .menu-brand {
   position: absolute;
   left: 24px;
-  bottom: 20px;
+  bottom: 64px;
   pointer-events: none !important;
   transition: opacity 0.2s;
 }
@@ -252,6 +252,116 @@ kbd {
   border-radius: 999px;
   background: rgba(42, 31, 77, 0.6);
   color: #fff;
+}
+
+/* Version badge: which version is running and whether a newer one is out. */
+.version-chip {
+  position: absolute;
+  left: 24px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 999px;
+  background: rgba(42, 31, 77, 0.62);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  z-index: 2;
+  transition: opacity 0.2s, background 0.2s;
+}
+
+/* The logo makes way while the version details are open. */
+#menu:has(.version-chip.open) .menu-brand {
+  opacity: 0;
+}
+
+#menu.panel-open .version-chip {
+  opacity: 0;
+  pointer-events: none !important;
+}
+
+.vc-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9c3dd;
+}
+
+.version-chip[data-state='latest'] .vc-dot {
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(75, 227, 161, 0.35);
+}
+
+.version-chip[data-state='old'] {
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 4px 0 rgba(42, 31, 77, 0.15);
+}
+
+.version-chip[data-state='old'] .vc-dot {
+  background: var(--pink);
+  animation: vc-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes vc-pulse {
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 95, 162, 0.35);
+  }
+}
+
+.vc-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.3em 0.85em;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+}
+
+.version-chip[data-state='old'] .vc-btn {
+  background: var(--purple);
+  color: #fff;
+}
+
+.vc-btn:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.vc-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 6px 0 rgba(42, 31, 77, 0.12), 0 12px 30px rgba(42, 31, 77, 0.25);
+}
+
+.version-chip.open .vc-pop {
+  display: flex;
+}
+
+.vc-new {
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.vc-pop ul {
+  margin: 0;
+  padding-left: 1.15em;
 }
 
 .play-box {
@@ -1292,6 +1402,19 @@ kbd {
 
   .menu-brand {
     display: none;
+  }
+
+  /* Below the menu buttons, which can wrap onto two rows on a phone. */
+  .version-chip {
+    top: 172px;
+    left: 10px;
+    bottom: auto;
+    font-size: 0.82rem;
+  }
+
+  .vc-pop {
+    top: calc(100% + 8px);
+    bottom: auto;
   }
 
   .play-box {

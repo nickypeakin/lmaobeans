@@ -1,5 +1,6 @@
 import { Game } from './game.js';
 import { guardView } from './viewguard.js';
+import { showVersion } from './version.js';
 
 function showFatal(msg) {
   const el = document.createElement('div');
@@ -11,6 +12,8 @@ function showFatal(msg) {
 const canvas = document.getElementById('game');
 // Keep the 3D view showing even if a browser extension tries to hide canvases.
 guardView(canvas);
+// Which version this is, and whether a newer one is out.
+showVersion(document.getElementById('version-chip'));
 // The browser says why it couldn't turn on 3D graphics, if it knows.
 let glReason = '';
 canvas.addEventListener('webglcontextcreationerror', (e) => {

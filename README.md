@@ -76,6 +76,7 @@ The main menu is a lobby with your banana standing in the middle.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
 - **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
+- **Version badge** (bottom left, or under the menu buttons on a phone): the version you're running. A green dot and **Latest version** mean you're up to date. If a newer version has come out, it turns yellow and says so: press **Update** to load it. **What's new** lists what changed in your version.
 
 ### Leaderboard
 
@@ -158,6 +159,7 @@ If you're eliminated, you can keep spectating or head back to the menu. Your nam
 index.html            page shell, HUD and menus
 style.css             UI styling
 server.js             tiny local server for `npm start` (no dependencies)
+version.json          the newest version number, its date and what's new (read by the version badge)
 vendor/               three.js r170 (MIT, see THREE_LICENSE)
 src/
   main.js             entry point
@@ -169,6 +171,7 @@ src/
   input.js            keyboard and mouse
   health.js           checks the 3D view really shows, says why if not
   viewguard.js        keeps the 3D view visible if an extension hides canvases
+  version.js          the menu's version badge and update check
   audio.js            synthesized sound effects and music (WebAudio)
   particles.js        instanced puffs, sparks and confetti
   env.js              sky, clouds, goo sea and decorations
@@ -198,7 +201,10 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=13`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=14`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+
+1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
+2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
 
 ## Debug URL options
 
