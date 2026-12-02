@@ -6,21 +6,39 @@ Built with [three.js](https://threejs.org/), which is vendored in `vendor/`. It 
 
 ## Play it locally
 
-Browsers block ES modules on `file://` URLs, so serve the folder over HTTP with any static server.
-
-Python:
+You need [Node.js](https://nodejs.org/) 16 or newer. Then:
 
 ```bash
-python3 -m http.server 8000
+git clone https://github.com/nickypeakin/lmaobeans.git
 ```
-
-Or Node:
 
 ```bash
-npx serve .
+cd lmaobeans
 ```
 
-Then open http://localhost:8000. If you used `npx serve`, open the URL it prints instead.
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+`npm start` serves the game at http://localhost:8000 and opens it in your browser. If port 8000 is busy, it uses the next free port and prints the address. Press **Ctrl+C** to stop.
+
+- The game has no dependencies, so `npm install` doesn't download anything. It's there so the usual steps just work.
+- `npm run serve` does the same without opening the browser.
+- `PORT=3000 npm start` picks another port.
+- `HOST=0.0.0.0 npm start` lets other devices on your network (a phone, say) play too. Use this computer's address with the same port.
+- To get the newest version later, run `git pull` in the `lmaobeans` folder, then `npm start` again.
+
+On a Chromebook, turn on the Linux development environment first (**Settings → About ChromeOS → Developers → Linux development environment**). Then install Node and git in the Linux terminal:
+
+```bash
+sudo apt update && sudo apt install -y nodejs npm git
+```
+
+Any other static server works too, for example `python3 -m http.server 8000`. Opening `index.html` straight from disk doesn't, because browsers block ES modules on `file://` addresses.
 
 ### Play it in the browser
 
@@ -129,6 +147,7 @@ If you're eliminated, you can keep spectating or head back to the menu. Your nam
 ```
 index.html            page shell, HUD and menus
 style.css             UI styling
+server.js             tiny local server for `npm start` (no dependencies)
 vendor/               three.js r170 (MIT, see THREE_LICENSE)
 src/
   main.js             entry point
@@ -138,6 +157,8 @@ src/
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera with wall avoidance
   input.js            keyboard and mouse
+  health.js           checks the 3D view really shows, says why if not
+  viewguard.js        keeps the 3D view visible if an extension hides canvases
   audio.js            synthesized sound effects and music (WebAudio)
   particles.js        instanced puffs, sparks and confetti
   env.js              sky, clouds, goo sea and decorations
@@ -164,7 +185,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=10`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=11`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

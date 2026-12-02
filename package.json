@@ -1,0 +1,14 @@
+{
+  "name": "wobble-rumble",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 3D banana party royale that runs in the browser.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js --no-open"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

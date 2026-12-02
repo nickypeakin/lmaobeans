@@ -98,7 +98,8 @@ export class Health {
   /** Why the canvas can't be seen, if it can't. */
   hiddenBy() {
     const c = this.canvas;
-    for (let el = c; el && el.nodeType === 1; el = el.parentElement) {
+    const up = (el) => el.parentElement || (el.getRootNode() && el.getRootNode().host) || null;
+    for (let el = c; el && el.nodeType === 1; el = up(el)) {
       const s = getComputedStyle(el);
       const who = el === c ? 'the 3D view' : describe(el);
       if (s.display === 'none') return `${who} is set to display: none`;
@@ -111,7 +112,7 @@ export class Health {
     const x = Math.round(r.left + r.width / 2);
     const y = Math.round(r.top + r.height / 2);
     const top = document.elementFromPoint(x, y);
-    if (!top || top === c) return '';
+    if (!top || top === c || top === c.getRootNode().host) return '';
     if (top.closest('#menu, #hud, .screen, #toasts, .gfx-notice, .fatal')) return '';
     if (top === document.body || top === document.documentElement) return 'the 3D view is not where it should be';
     return `it is covered by ${describe(top)}`;

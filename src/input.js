@@ -58,7 +58,9 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
-      this.locked = document.pointerLockElement === canvas;
+      // The canvas may live in a shadow root (see viewguard.js), where the document only sees its host.
+      const root = canvas.getRootNode();
+      this.locked = (root.pointerLockElement || document.pointerLockElement) === canvas;
       if (this.locked) this.dragging = false;
       if (was && !this.locked) {
         this.lastUnlock = performance.now();
