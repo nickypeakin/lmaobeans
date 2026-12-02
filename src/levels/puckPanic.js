@@ -70,6 +70,7 @@ const PATTERN_NAMES = Object.keys(PATTERNS);
  */
 export class PuckPanic extends Level {
   static title = 'Puck Panic';
+  static blurb = 'Giant pucks slide round a rink whose floor drops out in patterns.';
 
   constructor(game) {
     super(game);

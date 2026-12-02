@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
+import { Records, fmtBest } from './records.js';
 import { FollowCamera } from './camera.js';
 import { Sound } from './audio.js';
 import { Particles } from './particles.js';
@@ -32,6 +33,9 @@ const ROUNDS = [
 export const mapId = (M) => M.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 const TOTAL_PLAYERS = 24;
+// Practice rounds get the field you'd usually have by that round of a show.
+const PRACTICE_FIELD = { race: 24, survival: 16, final: 8 };
+const PRACTICE_LABELS = { race: 'Round 1 · Race', survival: 'Round 2 · Survival', final: 'Final' };
 const PHASES = { intro: 0, countdown: 1, play: 2, roundEnd: 3, results: 4, over: 4 };
 // Where your party's bananas stand on the main menu stage, next to yours.
 const PARTY_SPOTS = [
@@ -111,11 +115,13 @@ export class Game {
     this.sunOffset = new THREE.Vector3(-22, 60, -18);
     this.shadowFocus = new THREE.Vector3();
 
-    this.input = new Input(canvas);
+    this.input = new Input(canvas, document.getElementById('touch'));
     this.cam = new FollowCamera(this.camera);
     this.sound = new Sound();
     this.particles = new Particles(this.scene);
     this.ui = new UI(this);
+    this.ui.setInputMode(this.input.mode);
+    this.input.onMode = (m) => this.ui.setInputMode(m);
 
     this.sound.muted = this.settings.muted;
     this.state = 'boot';
@@ -132,6 +138,10 @@ export class Game {
     this.autoNext = null;
     this.ignoreUnlock = false;
     this.ranked = new RankedStore();
+    this.records = new Records(); // personal bests on each map
+    this.practice = null; // { id, M } while practising one map
+    this.recId = null; // the map this round's records go to
+    this.roundPB = ''; // what you just beat, for the results screen
     this.match = null; // the ranked match in progress, if any
     this.sync = null; // the party match in progress, if any
     this.charIdx = new Map(); // participant index -> character, for party matches
@@ -200,8 +210,10 @@ export class Game {
 
   loop(now) {
     requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, (now - this.last) / 1000) * this.timeScale;
+    const realDt = Math.min(0.05, (now - this.last) / 1000);
+    const dt = realDt * this.timeScale;
     this.last = now;
+    this.input.poll(realDt);
     // An error in one frame shouldn't stop the picture: note it and carry on.
     try {
       this.update(dt);
@@ -306,6 +318,7 @@ export class Game {
 
   enterMenu() {
     this.abandonMatch();
+    this.practice = null;
     if (this.sync) {
       this.lastMatchId = this.sync.id;
       this.sync = null;
@@ -319,6 +332,7 @@ export class Game {
     this.ui.setHud(false);
     this.ui.spectate(null);
     this.ui.lobbyMsg(null);
+    this.ui.touchStart(false);
     this.ui.clearFeed();
     this.input.wantLock = false;
     this.releaseLock();
@@ -337,6 +351,7 @@ export class Game {
     });
     this.syncMenuParty();
     this.ui.show('menu');
+    this.ui.measureNav();
     this.netDirty = true;
   }
 
@@ -446,6 +461,7 @@ export class Game {
   }
 
   setupLobby(ranked) {
+    this.practice = null;
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
@@ -496,8 +512,9 @@ export class Game {
     this.ui.hint(true);
     const mode = ranked ? `Ranked · ${rank.name} · Entry ${fmtRP(-rank.entry)} RP` : 'Unranked';
     if (sync && !sync.host) this.ui.lobbyMsg(`Party match · ${mode} · ${sync.hostName} starts it`);
-    else if (sync) this.ui.lobbyMsg(`Party of ${sync.roster.length} · ${mode} · press Enter to start now`);
-    else this.ui.lobbyMsg(ranked ? `${mode} · press Enter to start now` : 'Unranked · explore while players join · press Enter to start now');
+    else if (sync) this.ui.lobbyMsg(`Party of ${sync.roster.length} · ${mode}`, 'start');
+    else this.ui.lobbyMsg(ranked ? mode : 'Unranked · explore while players join', 'start');
+    this.ui.touchStart(!sync || sync.host);
     this.updateRankPill();
     this.input.wantLock = true;
     this.cam.snap(this.playerChar.pos, Math.PI);
@@ -547,6 +564,7 @@ export class Game {
         this.lastCount = 0;
         this.ui.big('LOBBY FULL!', { cls: 'good', dur: 1.6, sub: 'Get ready…' });
         this.ui.lobbyMsg('Round 1 is about to start!');
+        this.ui.touchStart(false);
         this.sound.qualify();
       }
     } else {
@@ -610,6 +628,7 @@ export class Game {
       this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyLevel(ranked))];
     }
     this.ui.lobbyMsg(null);
+    this.ui.touchStart(false);
     this.match = null;
     if (ranked) this.beginMatch();
     this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * s.maps.length));
@@ -623,6 +642,7 @@ export class Game {
   mapFor(round) {
     const slot = ROUNDS[round];
     if (!slot) return null;
+    if (this.practice) return this.practice.M;
     if (this.sync) {
       // Everyone in a party works this out from the same seed, so they all get the same map.
       const r = makeRng(this.sync.seed + round * 7919 + 3);
@@ -660,6 +680,9 @@ export class Game {
       if (p.isPlayer) this.playerChar = c;
     });
     this.spectating = !this.playerChar;
+    this.recId = mapId(MapLevel);
+    this.roundPB = '';
+    if (this.playerChar) this.records.played(this.recId);
     if (this.playerChar) {
       // Bouncing "this is you" arrow, shown around the start.
       const arrow = new THREE.Mesh(
@@ -689,6 +712,7 @@ export class Game {
       desc: L.desc,
       goal: def.goal(this.quota, alive.length),
       spectating: this.spectating,
+      practice: !!this.practice,
     });
     this.introCurve = L.introPath
       ? {
@@ -710,7 +734,7 @@ export class Game {
     const f = this.focusTarget();
     if (f) this.cam.snap(f.pos, f.facing);
     this.cam.pitch = 0.3;
-    this.ui.hint(this.round === 0 && !this.spectating);
+    this.ui.hint((this.round === 0 || !!this.practice) && !this.spectating);
     this.hintTimer = 9;
     if (this.spectating) this.ui.spectate(this.focusTarget()?.name);
     this.updateRankPill();
@@ -736,6 +760,12 @@ export class Game {
       if (performance.now() - inp.lastUnlock > 250) this.togglePause();
     }
     if (inp.pressed('KeyM')) this.toggleMute();
+    // A controller's A button: Play on the menu, Resume when paused, the main button on the results screen.
+    if (inp.pressed('PadA')) {
+      if (this.paused) this.togglePause();
+      else if (this.state === 'menu' && !this.ui.panel && !this.ui.$('play-btn').disabled) this.enterLobby();
+      else if (this.state === 'results' && this.stateTime > 0.8) this.ui.pressPrimary();
+    }
     if (this.sync) this.sync.tick(dt);
     this.netFrame();
     // A party match keeps going while you're paused: everyone else is still playing.
@@ -965,6 +995,7 @@ export class Game {
       if (host) this.sync.fin.push(c.participant.idx);
       this.winner = c;
       c.finished = true;
+      if (c.isPlayer) this.notePB(this.records.finished(this.recId, this.level.time - this.level.startTime, 1), true);
       this.particles.confettiBurst(this.level.starPos, 120);
       this.level.star.visible = false;
       return;
@@ -978,7 +1009,9 @@ export class Game {
       const place = this.qualifiedCount;
       const gain = this.rankedAward(`Qualified #${place}`, raceRP(place));
       this.setPerf(0.35);
-      this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${place}` + (this.match ? ` · ${fmtRP(gain)} RP` : '') });
+      const time = this.level.time - this.level.startTime;
+      this.notePB(this.records.finished(this.recId, time, place));
+      this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${place} in ${fmtBest(time)}` + (this.match ? ` · ${fmtRP(gain)} RP` : '') });
       this.sound.qualify();
       // Hand the player's wobbler to a bot brain so it celebrates on its own,
       // then switch the camera over to the racers still on the course.
@@ -1031,6 +1064,12 @@ export class Game {
       qualified = this.winner ? [this.winner] : [];
     }
     this.roundQualified = qualified;
+    const me = this.playerChar;
+    if (me && qualified.includes(me)) {
+      if (L.type === 'survival') this.records.survived(this.recId);
+      // Out of time, but you were closest to the star: it still counts, just with no time.
+      else if (L.type === 'final' && !me.finished) this.notePB(this.records.finished(this.recId, null, 1), true);
+    }
     for (const c of this.chars) {
       if (qualified.includes(c)) continue;
       c.participant.out = true;
@@ -1073,10 +1112,15 @@ export class Game {
     const list = q.map((c) => ({ name: c.name, color: c.color, isPlayer: c.isPlayer }));
     this.ui.setHud(false);
     this.ui.spectate(null);
+    if (this.practice) {
+      this.showPracticeResults(list);
+      return;
+    }
     if (isLast) {
       const champ = L.type === 'final' ? this.winner : this.chars.find((c) => remaining.includes(c.participant)) || null;
       const youWon = champ && champ.isPlayer;
       const me = this.participants.find((p) => p.isPlayer);
+      if (me) this.records.show(!!youWon);
       let buttons = [
         { label: 'Play again', primary: true, action: () => this.enterLobby() },
         { label: 'Main menu', action: () => this.enterMenu() },
@@ -1133,6 +1177,88 @@ export class Game {
     });
     this.autoNext = buttons.some((b) => b.auto) ? (this.auto ? 1.5 : 10) : null;
     if (sync && !sync.host) this.autoNext = null;
+  }
+
+  /** Remembers a new personal best for the results screen, and cheers it now. */
+  notePB(best, final = false) {
+    if (!best) return;
+    if (best.time) this.roundPB = final ? 'Fastest star grab yet!' : 'New best time!';
+    else if (best.place) this.roundPB = 'Your best place yet!';
+    else if (best.first) this.roundPB = final ? 'Your first star on this map!' : 'Your first finish on this map!';
+    if (best.time || best.place) {
+      this.ui.feed(`New personal best! ${this.roundPB}`, '#ffb800', 'me good');
+      this.sound.pop(0.8);
+    }
+  }
+
+  /** Every map, grouped by round, with your best on each (for the practice panel and player card). */
+  practiceGroups() {
+    return ROUNDS.map((slot) => ({
+      kind: slot.kind,
+      label: PRACTICE_LABELS[slot.kind],
+      maps: slot.maps.map((M) => {
+        const id = mapId(M);
+        return { id, title: M.title, blurb: M.blurb || '', best: this.records.summary(id, slot.kind), played: this.records.get(id).plays > 0 };
+      }),
+    }));
+  }
+
+  /** Play one map on its own against bots: no RP, but your personal bests count. */
+  startPractice(id) {
+    const slot = ROUNDS.findIndex((s) => s.maps.some((M) => mapId(M) === id));
+    if (slot < 0 || this.sync) return;
+    if (this.net.party && this.net.party.members.length > 1) return;
+    this.abandonMatch();
+    this.practice = { id, M: ROUNDS[slot].maps.find((M) => mapId(M) === id) };
+    this.sound.init();
+    this.sound.setMuted(this.settings.muted);
+    this.sound.startMusic();
+    this.paused = false;
+    this.ui.openPanel(null);
+    this.ui.hide('menu');
+    this.ui.hide('results');
+    this.ui.hide('pause');
+    this.ui.lobbyMsg(null);
+    this.ui.touchStart(false);
+    const player = this.playerParticipant();
+    const n = PRACTICE_FIELD[ROUNDS[slot].kind];
+    this.participants = [player, ...makeBots(n - 1, [player.name], this.lobbyLevel(false))];
+    this.match = null;
+    this.mapPicks = null;
+    this.round = slot;
+    this.net.setStatus('match');
+    this.startRound();
+  }
+
+  showPracticeResults(list) {
+    const L = this.level;
+    const pc = this.playerChar;
+    const made = pc && this.roundQualified.includes(pc);
+    const id = this.practice.id;
+    let title;
+    if (L.type === 'final') title = made ? 'YOU GOT THE STAR!' : `${this.winner ? this.winner.name : 'Nobody'} got the star`;
+    else if (L.type === 'survival') title = made ? 'SURVIVED!' : 'ELIMINATED';
+    else title = made ? 'QUALIFIED!' : 'ELIMINATED';
+    const best = this.records.summary(id, ROUNDS[this.round].kind);
+    const sub = (this.roundPB ? `${this.roundPB} ` : '') + `Your record on ${L.name}: ${best}.`;
+    this.ui.results({
+      title,
+      cls: made ? 'good' : 'bad',
+      sub,
+      list: L.type === 'final' ? list : [],
+      buttons: [
+        { label: 'Try again', primary: true, action: () => this.startPractice(id) },
+        {
+          label: 'Pick another map',
+          action: () => {
+            this.enterMenu();
+            this.ui.openPanel('practice');
+          },
+        },
+        { label: 'Main menu', action: () => this.enterMenu() },
+      ],
+    });
+    this.autoNext = null;
   }
 
   nextRound() {
@@ -1542,7 +1668,7 @@ export class Game {
       status = 'Grab the Golden Star!';
       timer = formatTime(el);
     }
-    const label = this.round === ROUNDS.length - 1 ? `Final: ${L.name}` : `Round ${this.round + 1}: ${L.name}`;
+    const label = this.practice ? `Practice: ${L.name}` : this.round === ROUNDS.length - 1 ? `Final: ${L.name}` : `Round ${this.round + 1}: ${L.name}`;
     this.ui.setTop(label, status, timer);
   }
 

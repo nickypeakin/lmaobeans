@@ -31,8 +31,7 @@ export class FollowCamera {
       const look = input.consumeLook();
       this.yaw -= look.x * 0.0026;
       this.pitch = clamp(this.pitch + look.y * 0.002, -0.2, 1.15);
-      if (input.keys.has('KeyQ')) this.yaw += 2.4 * dt;
-      if (input.keys.has('KeyE')) this.yaw -= 2.4 * dt;
+      this.yaw += input.turn() * 2.4 * dt;
     }
     // Big jumps (respawns) snap instead of swooping across the map.
     if (this.target.distanceToSquared(pos) > 30 * 30) this.target.copy(pos);

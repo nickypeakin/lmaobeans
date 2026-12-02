@@ -20,6 +20,7 @@ function popCurve(u) {
 /** Race: slide through the peel walls, pick a path at the split, bounce up the ladder and cross the rocking bridge. */
 export class BananaSplit extends Level {
   static title = 'Banana Split';
+  static blurb = 'Sliding peel walls, a split path, a bounce ladder, a rocking bridge and pop-up pegs.';
 
   constructor(game) {
     super(game);

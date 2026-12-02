@@ -20,6 +20,7 @@ function punch(u) {
 /** Round 1: an obstacle-course race. Top ~65% qualify. */
 export class WobbleRun extends Level {
   static title = 'Wobble Run';
+  static blurb = 'Spinners, a punch bridge, sliding platforms, Boulder Hill and pistons.';
 
   constructor(game) {
     super(game);

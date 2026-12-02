@@ -1,9 +1,11 @@
 {
-  "version": 14,
+  "version": 15,
   "date": "2026-12-02",
   "notes": [
-    "Version badge on the menu, so you can tell you're on the newest version.",
-    "Player card: click it to see your rank now and your peak rank.",
-    "Three new maps: Banana Split (race), Puck Panic (survival) and Cloud Climb (final)."
+    "Controller support: left stick moves, right stick looks, A jumps, B or X dives, Y starts the lobby, Start pauses.",
+    "Touch controls: an on-screen stick, drag to look, and Jump, Dive and Start now buttons.",
+    "Practice: play any of the six maps on its own against bots, with no RP at stake.",
+    "Personal records on every map (best times, places, survivals and star grabs), shown on your player card.",
+    "Hints on screen now match the controls you're using."
   ]
 }

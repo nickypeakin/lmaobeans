@@ -8,12 +8,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
   </head>
   <body>
     <canvas id="game"></canvas>
 
     <div id="hud" class="hidden">
+      <div id="touch" aria-hidden="true">
+        <div class="t-stick"><i></i></div>
+        <button class="t-btn t-start" type="button" tabindex="-1">Start now</button>
+        <button class="t-btn t-dive" type="button" tabindex="-1">Dive</button>
+        <button class="t-btn t-jump" type="button" tabindex="-1">Jump</button>
+      </div>
       <div id="topbar">
         <div id="rank-pill" class="hidden"></div>
         <div id="round-label"></div>
@@ -30,11 +36,17 @@
       <div id="sub"></div>
       <div id="spectate" class="hidden"></div>
       <div id="hint">
-        <span><kbd>WASD</kbd> move</span>
-        <span><kbd>Space</kbd> jump</span>
-        <span><kbd>Shift</kbd>/<kbd>Click</kbd> dive</span>
-        <span><kbd>Mouse</kbd> look (click to lock)</span>
-        <span><kbd>Q</kbd><kbd>E</kbd> turn camera</span>
+        <span class="k-kbm"><kbd>WASD</kbd> move</span>
+        <span class="k-kbm"><kbd>Space</kbd> jump</span>
+        <span class="k-kbm"><kbd>Shift</kbd>/<kbd>Click</kbd> dive</span>
+        <span class="k-kbm"><kbd>Mouse</kbd> look (click to lock)</span>
+        <span class="k-kbm"><kbd>Q</kbd><kbd>E</kbd> turn camera</span>
+        <span class="k-pad"><kbd>Left stick</kbd> move</span>
+        <span class="k-pad"><kbd>A</kbd> jump</span>
+        <span class="k-pad"><kbd>B</kbd>/<kbd>X</kbd> dive</span>
+        <span class="k-pad"><kbd>Right stick</kbd> look</span>
+        <span class="k-pad"><kbd>Start</kbd> pause</span>
+        <span class="k-touch">Left thumb moves · right thumb looks</span>
       </div>
     </div>
 
@@ -42,6 +54,7 @@
       <div id="player-card" class="pcard" role="button" tabindex="0" aria-label="Open your player card" aria-expanded="false"></div>
 
       <nav class="menu-nav" aria-label="Menu">
+        <button class="nav-btn" data-panel="practice">Practice</button>
         <button class="nav-btn" data-panel="customize">Customise</button>
         <button class="nav-btn" data-panel="friends">Friends<span id="friends-badge" class="nav-badge hidden"></span></button>
         <button class="nav-btn" data-panel="leaderboard">Leaderboard</button>
@@ -62,7 +75,7 @@
       </div>
 
       <div class="play-box">
-        <p id="kbm-note" class="kbm-note hidden">LMAObeans is played with a keyboard and mouse.</p>
+        <p id="kbm-note" class="kbm-note hidden">On a touchscreen: your left thumb moves, your right thumb looks, and the buttons jump and dive. Controllers work too.</p>
         <div id="party-strip" class="party-strip hidden" aria-label="Your party"></div>
         <div id="mode-cards" class="modes" role="radiogroup" aria-label="Game mode"></div>
         <button id="play-btn" class="btn primary big">Play</button>
@@ -71,6 +84,13 @@
       <aside id="panel-profile" class="side-panel hidden" aria-label="Player card">
         <header><h2>Player card</h2><button class="panel-close" aria-label="Close">✕</button></header>
         <div id="profile-body" class="pf-body"></div>
+      </aside>
+
+      <aside id="panel-practice" class="side-panel hidden" aria-label="Practice">
+        <header><h2>Practice</h2><button class="panel-close" aria-label="Close">✕</button></header>
+        <p class="field-note">Play any map on its own against bots. No RP is won or lost, and your personal bests still count.</p>
+        <p id="practice-note" class="pr-note hidden"></p>
+        <div id="practice-list" class="pr-list"></div>
       </aside>
 
       <aside id="panel-customize" class="side-panel hidden" aria-label="Customise">
@@ -110,9 +130,19 @@
             <li><b>Final</b> (Summit Star or Cloud Climb): first to grab the Golden Star wins it all.</li>
           </ul>
           <p class="field-note">Each round's map is picked at random when a show starts. Everyone in a party gets the same maps.</p>
+          <p>Want to learn a map first? <b>Practice</b> lets you play any of them on its own against bots, with no RP at stake. Your best times and places are saved on your player card.</p>
+          <h3>Controls</h3>
           <p>
-            <kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> or <kbd>Click</kbd> dive · mouse to look ·
-            <kbd>Esc</kbd> pause · <kbd>M</kbd> mute.
+            <b>Keyboard and mouse:</b> <kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> or <kbd>Click</kbd> dive · mouse to look ·
+            <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>Enter</kbd> start the lobby now · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute.
+          </p>
+          <p>
+            <b>Controller:</b> left stick moves · right stick looks · <kbd>A</kbd> jump · <kbd>B</kbd> or <kbd>X</kbd> dive ·
+            <kbd>LB</kbd>/<kbd>RB</kbd> turn · <kbd>Y</kbd> start the lobby now · <kbd>Start</kbd> pause. <kbd>A</kbd> also presses Play and the results buttons.
+          </p>
+          <p>
+            <b>Touch:</b> drag on the left side to move and on the right side to look. Tap <b>Jump</b> and <b>Dive</b>, and
+            <b>Start now</b> in the lobby.
           </p>
           <h3>How ranked works</h3>
           <div id="ranked-how"></div>
@@ -129,7 +159,7 @@
         <p id="intro-desc"></p>
         <div id="intro-goal"></div>
       </div>
-      <div class="skip-hint">Click or press Space to skip</div>
+      <div class="skip-hint"><span class="k-kbm">Click or press Space to skip</span><span class="k-pad">Press A to skip</span><span class="k-touch">Tap to skip</span></div>
     </div>
 
     <div id="results" class="screen hidden">
@@ -272,35 +302,36 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=14",
-          "./src/ai.js": "./src/ai.js?v=14",
-          "./src/audio.js": "./src/audio.js?v=14",
-          "./src/camera.js": "./src/camera.js?v=14",
-          "./src/character.js": "./src/character.js?v=14",
-          "./src/env.js": "./src/env.js?v=14",
-          "./src/game.js": "./src/game.js?v=14",
-          "./src/health.js": "./src/health.js?v=14",
-          "./src/input.js": "./src/input.js?v=14",
-          "./src/materials.js": "./src/materials.js?v=14",
-          "./src/names.js": "./src/names.js?v=14",
-          "./src/net.js": "./src/net.js?v=14",
-          "./src/netmatch.js": "./src/netmatch.js?v=14",
-          "./src/particles.js": "./src/particles.js?v=14",
-          "./src/physics.js": "./src/physics.js?v=14",
-          "./src/ranked.js": "./src/ranked.js?v=14",
-          "./src/ui.js": "./src/ui.js?v=14",
-          "./src/utils.js": "./src/utils.js?v=14",
-          "./src/version.js": "./src/version.js?v=14",
-          "./src/viewguard.js": "./src/viewguard.js?v=14",
-          "./src/levels/bananaSplit.js": "./src/levels/bananaSplit.js?v=14",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=14",
-          "./src/levels/level.js": "./src/levels/level.js?v=14",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=14",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=14",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=14",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=14",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=14",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=14"
+          "./src/main.js": "./src/main.js?v=15",
+          "./src/ai.js": "./src/ai.js?v=15",
+          "./src/audio.js": "./src/audio.js?v=15",
+          "./src/camera.js": "./src/camera.js?v=15",
+          "./src/character.js": "./src/character.js?v=15",
+          "./src/env.js": "./src/env.js?v=15",
+          "./src/game.js": "./src/game.js?v=15",
+          "./src/health.js": "./src/health.js?v=15",
+          "./src/input.js": "./src/input.js?v=15",
+          "./src/records.js": "./src/records.js?v=15",
+          "./src/materials.js": "./src/materials.js?v=15",
+          "./src/names.js": "./src/names.js?v=15",
+          "./src/net.js": "./src/net.js?v=15",
+          "./src/netmatch.js": "./src/netmatch.js?v=15",
+          "./src/particles.js": "./src/particles.js?v=15",
+          "./src/physics.js": "./src/physics.js?v=15",
+          "./src/ranked.js": "./src/ranked.js?v=15",
+          "./src/ui.js": "./src/ui.js?v=15",
+          "./src/utils.js": "./src/utils.js?v=15",
+          "./src/version.js": "./src/version.js?v=15",
+          "./src/viewguard.js": "./src/viewguard.js?v=15",
+          "./src/levels/bananaSplit.js": "./src/levels/bananaSplit.js?v=15",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=15",
+          "./src/levels/level.js": "./src/levels/level.js?v=15",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=15",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=15",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=15",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=15",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=15",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=15"
         }
       }
     </script>

@@ -14,6 +14,7 @@ const _v = new THREE.Vector3();
 /** Round 2: survival on a tiled island that meteors smash apart while the edges crumble. */
 export class MeteorMayhem extends Level {
   static title = 'Meteor Mayhem';
+  static blurb = 'Meteors smash the island while its edges crumble away.';
 
   constructor(game) {
     super(game);

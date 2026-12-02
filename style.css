@@ -1125,6 +1125,121 @@ kbd {
   opacity: 0;
 }
 
+/* Hints for whichever controls you're using: keyboard and mouse, controller or touch. */
+body:not([data-input='pad']) .k-pad,
+body:not([data-input='touch']) .k-touch,
+body[data-input='pad'] .k-kbm,
+body[data-input='touch'] .k-kbm {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------ touch controls */
+
+#touch {
+  position: absolute;
+  inset: 0;
+  display: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body[data-input='touch'] #touch {
+  display: block;
+  pointer-events: auto;
+}
+
+.t-stick {
+  position: absolute;
+  left: max(96px, calc(env(safe-area-inset-left) + 80px));
+  top: calc(100% - max(110px, calc(env(safe-area-inset-bottom) + 96px)));
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 3px solid rgba(255, 255, 255, 0.45);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.t-stick.on {
+  opacity: 1;
+}
+
+.t-stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 0 rgba(42, 31, 77, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.t-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  background: rgba(42, 31, 77, 0.5);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 4px 0 rgba(42, 31, 77, 0.25);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-btn.held {
+  transform: scale(0.92);
+  filter: brightness(1.2);
+}
+
+.t-jump {
+  right: max(22px, calc(env(safe-area-inset-right) + 12px));
+  bottom: max(30px, calc(env(safe-area-inset-bottom) + 18px));
+  width: 96px;
+  height: 96px;
+  background: rgba(255, 92, 168, 0.8);
+}
+
+.t-dive {
+  right: max(130px, calc(env(safe-area-inset-right) + 120px));
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 10px));
+  width: 74px;
+  height: 74px;
+  background: rgba(47, 155, 255, 0.8);
+}
+
+.t-start {
+  display: none;
+  right: max(16px, calc(env(safe-area-inset-right) + 8px));
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 138px));
+  width: auto;
+  height: auto;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(255, 184, 0, 0.92);
+  color: var(--ink);
+}
+
+#touch.lobby .t-start {
+  display: grid;
+}
+
+/* The stick and buttons sit at the bottom: lift the hints above them. */
+body[data-input='touch'] #hint,
+body[data-input='touch'] #spectate {
+  bottom: 140px;
+}
+
 /* ------------------------------------------------------------ intro */
 
 #intro {
@@ -1406,7 +1521,7 @@ kbd {
 
   /* Below the menu buttons, which can wrap onto two rows on a phone. */
   .version-chip {
-    top: 172px;
+    top: calc(var(--nav-bottom, 162px) + 10px);
     left: 10px;
     bottom: auto;
     font-size: 0.82rem;
@@ -1425,13 +1540,14 @@ kbd {
     padding: 10px;
   }
 
+  /* Just below the menu buttons, however many rows they wrap onto (--nav-bottom is set by ui.js). */
   .side-panel,
   #panel-leaderboard {
-    top: 146px;
+    top: calc(var(--nav-bottom, 136px) + 10px);
     left: 10px;
     right: 10px;
     width: auto;
-    max-height: calc(100vh - 156px);
+    max-height: calc(100vh - var(--nav-bottom, 136px) - 20px);
   }
 
   .logo {
@@ -1452,12 +1568,15 @@ kbd {
     gap: 5px;
   }
 
+  /* Left-aligned so it never runs under the sound and pause buttons on the right. */
   #topbar {
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 6px;
     top: 8px;
-    max-width: calc(100vw - 110px);
+    left: 10px;
+    transform: none;
+    max-width: calc(100vw - 124px);
   }
 
   #topbar > div {
@@ -2025,4 +2144,120 @@ kbd {
   font-size: 0.8rem;
   font-weight: 600;
   opacity: 0.6;
+}
+
+/* ------------------------------------------------------------------ practice & records */
+
+.pr-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff3b0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.pr-list {
+  margin-top: 6px;
+}
+
+.pr-group h3 {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+  color: var(--purple);
+}
+
+.pr-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #f6f3ff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 3px 0 rgba(42, 31, 77, 0.1);
+  transition: background 0.15s, transform 0.15s;
+}
+
+.pr-map:hover:not(:disabled),
+.pr-map:focus-visible {
+  background: #ebe4ff;
+  transform: translateY(-1px);
+}
+
+.pr-map:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pr-map b {
+  font-size: 1.1rem;
+}
+
+.pr-go {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  font-weight: 700;
+  color: var(--purple);
+}
+
+.pr-blurb {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.pr-best {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #c93c7d;
+}
+
+.pr-best.none {
+  color: inherit;
+  opacity: 0.5;
+}
+
+.pf-head {
+  margin: 6px 0 -4px;
+  font-size: 1.1rem;
+  color: var(--purple);
+}
+
+.pf-maps {
+  display: grid;
+  gap: 6px;
+}
+
+.pf-map {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f6f3ff;
+  font-size: 0.85rem;
+}
+
+.pf-map-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf-map-best {
+  font-weight: 600;
+  text-align: right;
+}
+
+.pf-map.none .pf-map-best {
+  opacity: 0.5;
 }

@@ -29,6 +29,7 @@ const frac = (x) => x - Math.floor(x);
 /** Final round: jump the rolling bars, ride the lifts up, cross the snap bridge and grab the star. */
 export class CloudClimb extends Level {
   static title = 'Cloud Climb';
+  static blurb = 'Rolling bars, lifts, a snap bridge and orbiting bumpers on the way up.';
 
   constructor(game) {
     super(game);

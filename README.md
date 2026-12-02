@@ -50,16 +50,22 @@ The empty `.nojekyll` file tells Pages to serve the files as they are, without r
 
 ## Controls
 
-The game is played with a keyboard and mouse.
+Play with a keyboard and mouse, a game controller or a touchscreen. The hints on screen follow whichever one you used last.
 
-| Action | Control |
-| --- | --- |
-| Move | WASD / arrow keys |
-| Look | Mouse (click to lock the pointer, or hold and drag), or Q / E |
-| Jump | Space |
-| Dive / tackle | Shift or left click |
-| Pause | Esc / P |
-| Mute | M |
+| Action | Keyboard and mouse | Controller | Touch |
+| --- | --- | --- | --- |
+| Move | WASD / arrow keys | Left stick | Drag on the left side (a stick appears under your thumb) |
+| Look | Mouse (click to lock the pointer, or hold and drag) | Right stick | Drag on the right side |
+| Turn the camera | Q / E | LB / RB | |
+| Jump | Space | A | **Jump** button |
+| Dive / tackle | Shift or left click | B, X or right trigger | **Dive** button |
+| Start the lobby now | Enter | Y | **Start now** button |
+| Skip a round's intro | Space or click | A | Tap |
+| Switch who you watch | Space or click | A | Tap |
+| Pause | Esc / P | Start | ❚❚ button |
+| Mute | M | Back / Select | 🔊 button |
+
+With a controller, **A** also presses **Play** on the menu, **Resume** when paused and the main button on the results screen. Controllers use the browser's standard layout (Xbox and PlayStation pads both work; press a button once so the browser notices it).
 
 Tips:
 - Dive while you're in the air to stretch a jump.
@@ -70,7 +76,18 @@ Tips:
 
 The main menu is a lobby with your banana standing in the middle.
 
-- **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, and your MMR, ranked matches, wins and win rate.
+- **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, your MMR, ranked matches, wins and win rate, and **Your records**.
+
+### Personal records
+
+Your best on each map is saved in your browser, and it counts in every mode: shows (Ranked or Unranked), party matches and practice.
+
+- **Races**: your best time to the finish, your best place, and how often you qualified.
+- **Survival**: how often you lasted to the end.
+- **Finals**: how many times you grabbed the Golden Star, and your fastest grab.
+
+Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
+- **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 bananas in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
 - **Customise**: change your name, colour and hat. Your banana updates as you go.
 - **Friends**: your party, friend requests, friends and who's online right now.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
@@ -133,7 +150,7 @@ The rules and numbers live in `src/ranked.js`.
 
 ## The lobby
 
-After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Climb the cake in the middle, use the bounce pads (one launches you onto the lookout tower) and practise jumping the spinner. When all 24 players are in, a short countdown starts Round 1. Press **Enter** to skip the wait.
+After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Climb the cake in the middle, use the bounce pads (one launches you onto the lookout tower) and practise jumping the spinner. When all 24 players are in, a short countdown starts Round 1. Press **Enter** (**Y** on a controller, **Start now** on a touchscreen) to skip the wait.
 
 ## The rounds
 
@@ -168,7 +185,8 @@ src/
   character.js        banana model (curved body, arms, legs), movement, tackles
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera with wall avoidance
-  input.js            keyboard and mouse
+  input.js            keyboard and mouse, game controllers and touch controls
+  records.js          personal bests on each map (saved in the browser)
   health.js           checks the 3D view really shows, says why if not
   viewguard.js        keeps the 3D view visible if an extension hides canvases
   version.js          the menu's version badge and update check
@@ -194,14 +212,14 @@ src/
 
 ### Adding a map
 
-1. Subclass `Level` and give it a `static title`.
+1. Subclass `Level` and give it a `static title` and a one-line `static blurb` (shown on its practice card).
 2. Build the course with `this.box(...)` and `this.cyl(...)`. Pass `poseAt(t, pos, quat)` to make a piece move. Bots can query future poses, which is how they time their jumps. Because moving pieces depend only on the clock, party players see them in the same place without sending anything over the network.
 3. Fill in `spawns`, `waypoints` and `checkpoints`. A final also needs `starPos` and a `star` mesh. A survival map needs `tileAt`, `solidTiles`, `pointDanger` and `meteorDanger` for the bots.
 4. Add it to its round's `maps` list in `ROUNDS` in `src/game.js`, and to the import map in `index.html`.
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=14`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=15`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.

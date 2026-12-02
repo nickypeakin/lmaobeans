@@ -27,6 +27,7 @@ export function starGeometry() {
 /** Final round: bumper slope, hammer bridge, floating steps, and a star at the summit. */
 export class SummitStar extends Level {
   static title = 'Summit Star';
+  static blurb = 'A bumper slope, swinging hammers and a climb to the Golden Star.';
 
   constructor(game) {
     super(game);

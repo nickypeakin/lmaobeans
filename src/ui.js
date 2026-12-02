@@ -34,6 +34,12 @@ const HAT_LABELS = {
 };
 
 /** All DOM overlays: menu, HUD, intro cards, results and pause. */
+/** The same instruction for keyboard and mouse, controller and touch. */
+const KEY_TEXT = {
+  start: { kbm: 'press Enter to start now', pad: 'press Y to start now', touch: 'tap Start now' },
+  switch: { kbm: 'click or Space to switch', pad: 'press A to switch', touch: 'tap to switch' },
+};
+
 export class UI {
   constructor(game) {
     this.g = game;
@@ -83,6 +89,9 @@ export class UI {
     });
     this.$('lb-refresh').addEventListener('click', () => this.loadBoard());
     this.$('menu-mute').addEventListener('click', () => this.g.toggleMute());
+    this.measureNav();
+    addEventListener('resize', () => this.measureNav());
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.measureNav());
     // No mouse at all (phones, tablets): say up front what the game needs.
     try {
       if (!matchMedia('(any-pointer: fine)').matches) this.toggle('kbm-note', true);
@@ -307,15 +316,95 @@ export class UI {
     }
     body.appendChild(stats);
     body.appendChild(div('pf-foot', 'Rank and RP come from Ranked matches. Peak rank never goes down.'));
+
+    // Personal bests from every mode, practice included.
+    const recs = this.g.records;
+    const head = document.createElement('h3');
+    head.className = 'pf-head';
+    head.textContent = 'Your records';
+    body.appendChild(head);
+    const totals = div('pf-stats');
+    for (const [k, v] of [
+      ['Shows played', recs.data.shows],
+      ['Crowns', recs.data.crowns],
+    ]) {
+      const s = div('pf-stat');
+      s.append(div('pf-stat-v', v.toLocaleString('en-US')), div('pf-stat-k', k));
+      totals.appendChild(s);
+    }
+    body.appendChild(totals);
+    const maps = div('pf-maps');
+    for (const group of this.g.practiceGroups()) {
+      for (const m of group.maps) {
+        const row = div('pf-map' + (m.played ? '' : ' none'));
+        row.append(div('pf-map-name', m.title), div('pf-map-best', m.best));
+        maps.appendChild(row);
+      }
+    }
+    body.appendChild(maps);
+    body.appendChild(div('pf-foot', 'Records count in every mode, practice included, and are kept in this browser.'));
+  }
+
+  /** The practice panel: every map, grouped by round, with your best on each. */
+  renderPractice() {
+    const list = this.$('practice-list');
+    if (!list) return;
+    const g = this.g;
+    const party = g.net.party && g.net.party.members.length > 1;
+    const note = this.$('practice-note');
+    note.textContent = party ? 'Practice is just for you: leave your party to practise.' : '';
+    note.classList.toggle('hidden', !party);
+    list.textContent = '';
+    for (const group of g.practiceGroups()) {
+      const sec = document.createElement('section');
+      sec.className = 'pr-group';
+      const h = document.createElement('h3');
+      h.textContent = group.label;
+      sec.appendChild(h);
+      for (const m of group.maps) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pr-map';
+        b.disabled = party;
+        b.dataset.map = m.id;
+        const name = document.createElement('b');
+        name.textContent = m.title;
+        const blurb = document.createElement('span');
+        blurb.className = 'pr-blurb';
+        blurb.textContent = m.blurb;
+        const best = document.createElement('span');
+        best.className = 'pr-best' + (m.played ? '' : ' none');
+        best.textContent = m.best;
+        const go = document.createElement('span');
+        go.className = 'pr-go';
+        go.setAttribute('aria-hidden', 'true');
+        go.textContent = 'Play ›';
+        b.append(name, blurb, best, go);
+        b.addEventListener('click', () => g.startPractice(m.id));
+        sec.appendChild(b);
+      }
+      list.appendChild(sec);
+    }
+  }
+
+  /** Where the menu buttons end, so phone panels (and the version badge) sit just below them. */
+  measureNav() {
+    const nav = document.querySelector('.menu-nav');
+    const menu = this.$('menu');
+    if (!nav || !menu || menu.classList.contains('hidden')) return;
+    const r = nav.getBoundingClientRect();
+    if (r.height > 0) menu.style.setProperty('--nav-bottom', `${Math.round(r.bottom)}px`);
   }
 
   openPanel(name) {
     this.panel = name;
-    for (const id of ['profile', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    this.measureNav();
+    for (const id of ['profile', 'practice', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
     const card = this.$('player-card');
     card.classList.toggle('open', name === 'profile');
     card.setAttribute('aria-expanded', name === 'profile' ? 'true' : 'false');
     if (name === 'profile') this.renderProfile();
+    if (name === 'practice') this.renderPractice();
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('on', b.dataset.panel === name);
     this.$('menu').classList.toggle('panel-open', !!name);
     if (name === 'leaderboard') this.loadBoard();
@@ -747,10 +836,44 @@ export class UI {
     while (box.children.length > 6) box.lastChild.remove();
   }
 
-  lobbyMsg(text) {
+  /**
+   * `text`, then (if `keys` names one) how to do that with whichever controls you're
+   * using: all three versions are there, and the stylesheet shows the right one.
+   */
+  lobbyMsg(text, keys = null) {
     const el = this.$('lobby-msg');
     el.classList.toggle('hidden', !text);
-    if (text) el.textContent = text;
+    if (!text) return;
+    el.textContent = text;
+    if (keys) el.append(' · ', this.keyText(keys));
+  }
+
+  keyText(kind) {
+    const words = KEY_TEXT[kind];
+    const frag = document.createDocumentFragment();
+    for (const mode of ['kbm', 'pad', 'touch']) {
+      const s = document.createElement('span');
+      s.className = `k-${mode}`;
+      s.textContent = words[mode];
+      frag.append(s);
+    }
+    return frag;
+  }
+
+  /** Which controls you're using: 'kbm', 'pad' or 'touch'. Hints and the touch buttons follow it. */
+  setInputMode(mode) {
+    document.body.dataset.input = mode;
+  }
+
+  /** The touch "Start now" button, shown while you can start the lobby early. */
+  touchStart(on) {
+    this.$('touch').classList.toggle('lobby', !!on);
+  }
+
+  /** A controller's A button on the results screen presses its main button. */
+  pressPrimary() {
+    const b = this.$('res-buttons').querySelector('.btn.primary') || this.$('res-buttons').querySelector('.btn');
+    if (b) b.click();
   }
 
   hint(on) {
@@ -773,11 +896,11 @@ export class UI {
     }
     const b = document.createElement('b');
     b.textContent = name;
-    el.append('Spectating ', b, ' · click or Space to switch');
+    el.append('Spectating ', b, ' · ', this.keyText('switch'));
   }
 
-  showIntro({ round, total, name, desc, goal, spectating }) {
-    this.$('intro-round').textContent = round === total ? `Final round` : `Round ${round} of ${total}`;
+  showIntro({ round, total, name, desc, goal, spectating, practice = false }) {
+    this.$('intro-round').textContent = practice ? 'Practice' : round === total ? `Final round` : `Round ${round} of ${total}`;
     this.$('intro-name').textContent = name;
     this.$('intro-desc').textContent = desc;
     this.$('intro-goal').textContent = spectating ? `${goal} · You're spectating` : goal;
