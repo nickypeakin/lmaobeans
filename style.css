@@ -1669,3 +1669,54 @@ kbd {
     width: calc(100vw - 20px);
   }
 }
+
+/* ------------------------------------------------------------------ 3D view problems */
+
+.field-note {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft, #6b5f8a);
+}
+
+.gfx-notice {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 95;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(30, 20, 70, 0.35);
+}
+
+.gfx-notice h3 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+
+.gfx-notice p {
+  margin: 0 0 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.gfx-notice .gfx-detail {
+  font-size: 0.78rem;
+  font-weight: 500;
+  opacity: 0.7;
+  word-break: break-word;
+}
+
+.gfx-notice .gfx-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

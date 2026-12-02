@@ -164,11 +164,13 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=9`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=10`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 
 - `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
 - `?speed=2` runs the simulation at 2× speed.
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
+- `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
+- `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customise keeps it on.
 - `window.__game` exposes the game object in the browser console.

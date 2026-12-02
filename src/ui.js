@@ -115,6 +115,20 @@ export class UI {
       });
       hats.appendChild(b);
     }
+    const gfx = this.$('gfx-buttons');
+    gfx.innerHTML = '';
+    for (const [mode, label] of [
+      ['high', 'High'],
+      ['low', 'Low'],
+    ]) {
+      const b = document.createElement('button');
+      b.className = 'chip' + ((this.g.lowGfx ? 'low' : 'high') === mode ? ' on' : '');
+      b.textContent = label;
+      b.addEventListener('click', () => {
+        if ((this.g.lowGfx ? 'low' : 'high') !== mode) this.g.setGraphics(mode);
+      });
+      gfx.appendChild(b);
+    }
     this.$('play-btn').addEventListener('click', onPlay);
     this.$('resume-btn').addEventListener('click', () => this.g.togglePause());
     this.$('quit-btn').addEventListener('click', () => {

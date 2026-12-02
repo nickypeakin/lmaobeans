@@ -11,6 +11,7 @@ import { makeBots, COLORS, HATS } from './names.js';
 import { RankedStore, rankOf, raceRP, RP, fmtRP, botLevel } from './ranked.js';
 import { Net, cleanName } from './net.js';
 import { MatchSync, applyPuppet, unpackTiles } from './netmatch.js';
+import { Health } from './health.js';
 import { MenuStage } from './levels/menuStage.js';
 import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
@@ -61,10 +62,18 @@ export class Game {
     this.timeScale = parseFloat(params.get('speed')) || 1;
     this.renderEvery = params.has('lowfps') ? 12 : 1; // debug: draw only every Nth frame
     this.frameNo = 0;
+    this.settings = loadSettings();
+    // Low graphics: no smoothing, no shadows, fewer pixels. Kinder to school and older computers.
+    this.lowGfx = params.has('lowgfx') || this.settings.gfx === 'low';
+    this.health = new Health(this, canvas);
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !this.lowGfx,
+      powerPreference: this.lowGfx ? 'default' : 'high-performance',
+    });
+    renderer.setPixelRatio(this.lowGfx ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !this.lowGfx;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -98,7 +107,6 @@ export class Game {
     this.particles = new Particles(this.scene);
     this.ui = new UI(this);
 
-    this.settings = loadSettings();
     this.sound.muted = this.settings.muted;
     this.state = 'boot';
     this.stateTime = 0;
@@ -184,8 +192,20 @@ export class Game {
     requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - this.last) / 1000) * this.timeScale;
     this.last = now;
-    this.update(dt);
-    if (++this.frameNo % this.renderEvery === 0 || window.__renderNow) this.renderer.render(this.scene, this.camera);
+    // An error in one frame shouldn't stop the picture: note it and carry on.
+    try {
+      this.update(dt);
+    } catch (err) {
+      this.health.error('update', err);
+    }
+    if (++this.frameNo % this.renderEvery === 0 || window.__renderNow) {
+      try {
+        this.renderer.render(this.scene, this.camera);
+        this.health.afterRender();
+      } catch (err) {
+        this.health.error('render', err);
+      }
+    }
     this.input.endFrame();
   }
 
@@ -1105,6 +1125,15 @@ export class Game {
       this.ignoreUnlock = !!document.pointerLockElement;
       this.releaseLock();
     }
+  }
+
+  /** Switch between high and low graphics. The renderer is built once, so this reloads. */
+  setGraphics(mode) {
+    this.settings.gfx = mode === 'low' ? 'low' : 'high';
+    saveSettings(this.settings);
+    const url = new URL(location.href);
+    url.searchParams.delete('lowgfx');
+    location.replace(url.toString());
   }
 
   toggleMute() {
