@@ -90,7 +90,7 @@ Your best on each map is saved in your browser, and it counts in every mode: sho
 - **Finals**: how many times you grabbed the Golden Star, and your fastest grab.
 
 Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
-- **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
+- **Practice**: play any of the twelve maps on its own against bots (the cards mark the ones only Ranked or only Unranked shows play), with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
 - **Customize**: change your name, colour and hat. Your peanut updates as you go.
 - **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
@@ -171,25 +171,31 @@ The rules and numbers live in `src/ranked.js`.
 
 ## The lobby
 
-After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Climb the cake in the middle, use the bounce pads (one launches you onto the lookout tower) and practise jumping the spinner. When all 24 players are in, a short countdown starts Round 1. Press **Enter** (**Y** on a controller, **Start now** on a touchscreen) to skip the wait.
+After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Ride the merry-go-round cake in the middle up to its star, use the bounce pads (one launches you onto the lookout tower), practise jumping the spinner, and try a bellyflop off the diving board onto the jelly. When all 24 players are in, a short countdown starts Round 1. Press **Enter** (**Y** on a controller, **Start now** on a touchscreen) to skip the wait.
 
 ## The rounds
 
-Every show has three rounds, and each round is played on one of two maps, picked at random when the show starts. In a party, everyone gets the same maps.
+Every show has three rounds. Each round's map is picked at random when the show starts: one of the two maps both modes share, or the map only that mode has (Ranked and Unranked each have their own race, survival map and final). In a party, everyone gets the same maps.
 
 **Round 1: race.** The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
 
-Fall off in a race or a final and you're put back at your last checkpoint. There's one every stretch of the course (10 on Wobble Run, 9 on Sundae Split, 6 on Summit Star, 5 on Cloud Climb), and the game says **Checkpoint!** when you reach one.
+Fall off in a race or a final and you're put back at your last checkpoint. There's one every stretch of the course (10 on Wobble Run, 9 on Sundae Split, 5 on Gearworks, 7 on Toybox Trek, 6 on Summit Star, 5 on Cloud Climb, 5 on Comet Causeway, 3 on Pillow Peak), and the game says **Checkpoint!** when you reach one.
 - **Wobble Run**: get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish.
 - **Sundae Split**: squeeze through the gaps in the sliding wafer walls, then pick a path at the split (hop the bobbing scoops on the left or jump the spinners on the beam on the right). Bounce up the three-step ladder, cross the rocking bridge and get past the pop-up pegs to the finish.
+- **Gearworks** (Ranked only): climb the turning cogs, run the backwards belt under the swinging hammers, slip past the windmills on the bridge, time your hops across the swinging gondolas, jump the clock's long hand and climb the gear stairs to the finish.
+- **Toybox Trek** (Unranked only): hop the toy blocks, cross six lanes of toy-car traffic, dodge the spinning tops, cross the marble run (marbles roll along the tracks between three narrow walkways), time the pop-up punches in the alley, climb the turning ring stacker, play the xylophone down the scale under the mallets and bounce off the drums to the finish.
 
-**Round 2: survival.** Stay on until half the field is gone or the 75s timer runs out.
+**Round 2: survival.** Stay on until half the field is gone or the timer runs out (75s, or 80s on Syrup Surge).
 - **Meteor Mayhem**: meteors crack the tiled island and the edges keep crumbling away.
 - **Puck Panic**: giant pucks slide round an ice rink and bump you off. The floor drops out in patterns (stripes, halves, rings and more) that flash red first, then comes back. The edge crumbles in four times, and a fourth puck drops in at 30s.
+- **Syrup Surge** (Ranked only): pancake stacks of different heights stand in a plate that floods with syrup five times. Climb as it rises, and get off any pancake that starts to wobble before it flips you. After the last rise, the tall stacks keep flipping.
+- **Popcorn Pan** (Unranked only): patches of kernels glow orange, then pop and fling whoever is standing on them into the air, leaving holes for a few seconds. The edge of the pan burns away four times.
 
 **Round 3: the final.** First to grab the Golden Star wins. If time runs out, whoever is closest to it wins.
 - **Summit Star**: climb the bumper ramp, cross the hammer bridge and the floating blocks, then grab the star on the summit.
 - **Cloud Climb**: jump the rolling bars, ride the lifts up three floors, time the snap bridge (its pieces slide away and back) and get past the orbiting bumpers to the star.
+- **Comet Causeway** (Ranked only): hop the bobbing moons, dodge the comet shower, slip through the sliding asteroids and ride the gravity pads up to the star.
+- **Pillow Peak** (Unranked only): duck the swinging pillows, slip between the sliding pillow walls, ride the shaking duvet and bounce up the trampolines to the star, with two pillows circling it.
 
 If you're eliminated, you can keep spectating or head back to the menu. Your name, colour, hat and mute setting are saved in your browser.
 
@@ -207,7 +213,7 @@ src/
   physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
   character.js        peanut model (two-lobed shell, arms, legs), movement, tackles
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
-  camera.js           third-person camera with wall avoidance
+  camera.js           third-person camera that dodges walls and signs
   input.js            keyboard and mouse, game controllers and touch controls
   records.js          personal bests on each map (saved in the browser)
   health.js           checks the 3D view really shows, says why if not
@@ -228,10 +234,16 @@ src/
     lobby.js          pre-game lobby plaza
     wobbleRun.js      round 1 (race)
     sundaeSplit.js    round 1 (race)
+    gearworks.js      round 1 (race, Ranked only)
+    toyboxTrek.js     round 1 (race, Unranked only)
     meteorMayhem.js   round 2 (survival)
     puckPanic.js      round 2 (survival)
+    syrupSurge.js     round 2 (survival, Ranked only)
+    popcornPan.js     round 2 (survival, Unranked only)
     summitStar.js     round 3 (final)
     cloudClimb.js     round 3 (final)
+    cometCauseway.js  round 3 (final, Ranked only)
+    pillowPeak.js     round 3 (final, Unranked only)
 ```
 
 ### Adding a map
@@ -239,11 +251,11 @@ src/
 1. Subclass `Level` and give it a `static title` and a one-line `static blurb` (shown on its practice card).
 2. Build the course with `this.box(...)` and `this.cyl(...)`. Pass `poseAt(t, pos, quat)` to make a piece move. Bots can query future poses, which is how they time their jumps. Because moving pieces depend only on the clock, party players see them in the same place without sending anything over the network.
 3. Fill in `spawns`, `waypoints` and `checkpoints`. A final also needs `starPos` and a `star` mesh. A survival map needs `tileAt`, `solidTiles`, `pointDanger` and `meteorDanger` for the bots.
-4. Add it to its round's `maps` list in `ROUNDS` in `src/game.js`, and to the import map in `index.html`.
+4. Add it to its round in `ROUNDS` in `src/game.js`: the `maps` list for both modes, or `ranked` / `unranked` for a map only that mode plays. Add it to the import map in `index.html` too.
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=17`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=18`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.

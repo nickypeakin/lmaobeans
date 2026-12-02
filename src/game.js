@@ -21,16 +21,50 @@ import { SummitStar } from './levels/summitStar.js';
 import { SundaeSplit } from './levels/sundaeSplit.js';
 import { PuckPanic } from './levels/puckPanic.js';
 import { CloudClimb } from './levels/cloudClimb.js';
+import { Gearworks } from './levels/gearworks.js';
+import { SyrupSurge } from './levels/syrupSurge.js';
+import { CometCauseway } from './levels/cometCauseway.js';
+import { ToyboxTrek } from './levels/toyboxTrek.js';
+import { PopcornPan } from './levels/popcornPan.js';
+import { PillowPeak } from './levels/pillowPeak.js';
 import { clamp, rand, pick, shuffle, formatTime, TAU, makeRng } from './utils.js';
 
 // Each round picks one of its maps per tournament (from the shared seed in party matches).
+// `maps` are in both modes; `ranked` and `unranked` maps only turn up in that mode.
 const ROUNDS = [
-  { kind: 'race', maps: [WobbleRun, SundaeSplit], quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
-  { kind: 'survival', maps: [MeteorMayhem, PuckPanic], quota: (n) => Math.max(1, Math.ceil(n / 2)), goal: (q) => `Survive! The round ends when ${q} remain` },
-  { kind: 'final', maps: [SummitStar, CloudClimb], quota: () => 1, goal: () => 'First to grab the Golden Star wins' },
+  {
+    kind: 'race',
+    maps: [WobbleRun, SundaeSplit],
+    ranked: [Gearworks],
+    unranked: [ToyboxTrek],
+    quota: (n) => Math.max(2, Math.round(n * 0.65)),
+    goal: (q) => `Top ${q} qualify`,
+  },
+  {
+    kind: 'survival',
+    maps: [MeteorMayhem, PuckPanic],
+    ranked: [SyrupSurge],
+    unranked: [PopcornPan],
+    quota: (n) => Math.max(1, Math.ceil(n / 2)),
+    goal: (q) => `Survive! The round ends when ${q} remain`,
+  },
+  {
+    kind: 'final',
+    maps: [SummitStar, CloudClimb],
+    ranked: [CometCauseway],
+    unranked: [PillowPeak],
+    quota: () => 1,
+    goal: () => 'First to grab the Golden Star wins',
+  },
 ];
 /** "Sundae Split" -> "sundae-split", for ?map= */
 export const mapId = (M) => M.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** The maps a round can be played on in this mode. */
+const poolFor = (slot, ranked) => [...slot.maps, ...(ranked ? slot.ranked : slot.unranked)];
+/** Every map of a round, whichever mode it's in. */
+const allMaps = (slot) => [...slot.maps, ...slot.ranked, ...slot.unranked];
+/** 'ranked' / 'unranked' for maps only in one mode, else ''. */
+const mapOnly = (slot, M) => (slot.ranked.includes(M) ? 'ranked' : slot.unranked.includes(M) ? 'unranked' : '');
 
 const TOTAL_PLAYERS = 24;
 // Practice rounds get the field you'd usually have by that round of a show.
@@ -662,7 +696,8 @@ export class Game {
     this.ui.touchStart(false);
     this.match = null;
     if (ranked) this.beginMatch();
-    this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * s.maps.length));
+    this.showRanked = ranked;
+    this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * poolFor(s, ranked).length));
     this.round = this.sync ? 0 : this.firstRound;
     this.ui.hide('menu');
     this.ui.hide('results');
@@ -675,14 +710,16 @@ export class Game {
     if (!slot) return null;
     if (this.practice) return this.practice.M;
     if (this.sync) {
-      // Everyone in a party works this out from the same seed, so they all get the same map.
+      // Everyone in a party works this out from the same seed and mode, so they all get the same map.
+      const pool = poolFor(slot, this.sync.mode === 'ranked');
       const r = makeRng(this.sync.seed + round * 7919 + 3);
-      return slot.maps[Math.floor(r() * slot.maps.length)];
+      return pool[Math.floor(r() * pool.length)];
     }
-    const forced = this.forceMap && slot.maps.find((M) => mapId(M) === this.forceMap);
+    const forced = this.forceMap && allMaps(slot).find((M) => mapId(M) === this.forceMap);
     if (forced) return forced;
-    if (!this.mapPicks) this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * s.maps.length));
-    return slot.maps[this.mapPicks[round]];
+    const pool = poolFor(slot, this.showRanked ?? this.settings.mode === 'ranked');
+    if (!this.mapPicks) this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * poolFor(s, this.showRanked ?? this.settings.mode === 'ranked').length));
+    return pool[this.mapPicks[round] % pool.length];
   }
 
   startRound() {
@@ -1233,21 +1270,21 @@ export class Game {
     return ROUNDS.map((slot) => ({
       kind: slot.kind,
       label: PRACTICE_LABELS[slot.kind],
-      maps: slot.maps.map((M) => {
+      maps: allMaps(slot).map((M) => {
         const id = mapId(M);
-        return { id, title: M.title, blurb: M.blurb || '', best: this.records.summary(id, slot.kind), played: this.records.get(id).plays > 0 };
+        return { id, title: M.title, blurb: M.blurb || '', only: mapOnly(slot, M), best: this.records.summary(id, slot.kind), played: this.records.get(id).plays > 0 };
       }),
     }));
   }
 
   /** Play one map on its own against bots: no RP, but your personal bests count. */
   startPractice(id) {
-    const slot = ROUNDS.findIndex((s) => s.maps.some((M) => mapId(M) === id));
+    const slot = ROUNDS.findIndex((s) => allMaps(s).some((M) => mapId(M) === id));
     if (slot < 0 || this.sync) return;
     this.net.cancelSearch();
     if (this.net.party && this.net.party.members.length > 1) return;
     this.abandonMatch();
-    this.practice = { id, M: ROUNDS[slot].maps.find((M) => mapId(M) === id) };
+    this.practice = { id, M: allMaps(ROUNDS[slot]).find((M) => mapId(M) === id) };
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();

@@ -273,6 +273,8 @@ export class Brain {
       if (c.grounded && c.state === 'normal') {
         const feet = c.pos.y - c.radius;
         const g = L.world.groundAt(c.pos.x + this.dir.x * 1.2, feet + 2, c.pos.z + this.dir.z * 1.2, 4);
+        // A higher step ahead on a map with stacked floors: hop up onto it.
+        if (L.steps && g && g.y > feet + 0.35 && g.y < feet + 1.7) c.jump();
         if (!g) {
           const dd = clamp(d, 2, 4.2);
           const lg = L.world.groundAt(c.pos.x + this.dir.x * dd, feet + 2, c.pos.z + this.dir.z * dd, 4);

@@ -2281,6 +2281,22 @@ body[data-input='touch'] #spectate {
   font-size: 1.1rem;
 }
 
+.pr-only {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: 2px;
+  color: #ffffff;
+  background: var(--purple);
+}
+
+.pr-only.unranked {
+  background: #19977a;
+}
+
 .pr-go {
   grid-column: 2;
   grid-row: 1;

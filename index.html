@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=18" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -125,11 +125,11 @@
         <header><h2>How to play</h2><button class="panel-close" aria-label="Close">✕</button></header>
         <div class="how">
           <ul>
-            <li><b>Round 1 · Race</b> (Wobble Run or Sundae Split): race to the finish. Only the fastest qualify.</li>
-            <li><b>Round 2 · Survival</b> (Meteor Mayhem or Puck Panic): stay on your feet while the floor falls apart.</li>
-            <li><b>Final</b> (Summit Star or Cloud Climb): first to grab the Golden Star wins it all.</li>
+            <li><b>Round 1 · Race</b> (Wobble Run, Sundae Split, plus Gearworks in Ranked or Toybox Trek in Unranked): race to the finish. Only the fastest qualify.</li>
+            <li><b>Round 2 · Survival</b> (Meteor Mayhem, Puck Panic, plus Syrup Surge in Ranked or Popcorn Pan in Unranked): stay on your feet while the floor falls apart.</li>
+            <li><b>Final</b> (Summit Star, Cloud Climb, plus Comet Causeway in Ranked or Pillow Peak in Unranked): first to grab the Golden Star wins it all.</li>
           </ul>
-          <p class="field-note">Each round's map is picked at random when a show starts. Everyone in a party gets the same maps.</p>
+          <p class="field-note">Each round's map is picked at random when a show starts, from the maps both modes share plus the one only that mode has. Everyone in a party gets the same maps.</p>
           <p>Want to learn a map first? <b>Practice</b> lets you play any of them on its own against bots, with no RP at stake. Your best times and places are saved on your player card.</p>
           <p>Fall off in a race or a final and you're back at your last <b>checkpoint</b>. Every map has plenty, and the game tells you each time you reach one.</p>
           <h3>Playing online</h3>
@@ -309,37 +309,43 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=17",
-          "./src/ai.js": "./src/ai.js?v=17",
-          "./src/audio.js": "./src/audio.js?v=17",
-          "./src/camera.js": "./src/camera.js?v=17",
-          "./src/character.js": "./src/character.js?v=17",
-          "./src/env.js": "./src/env.js?v=17",
-          "./src/game.js": "./src/game.js?v=17",
-          "./src/health.js": "./src/health.js?v=17",
-          "./src/input.js": "./src/input.js?v=17",
-          "./src/records.js": "./src/records.js?v=17",
-          "./src/relay.js": "./src/relay.js?v=17",
-          "./src/materials.js": "./src/materials.js?v=17",
-          "./src/names.js": "./src/names.js?v=17",
-          "./src/net.js": "./src/net.js?v=17",
-          "./src/netmatch.js": "./src/netmatch.js?v=17",
-          "./src/particles.js": "./src/particles.js?v=17",
-          "./src/physics.js": "./src/physics.js?v=17",
-          "./src/ranked.js": "./src/ranked.js?v=17",
-          "./src/ui.js": "./src/ui.js?v=17",
-          "./src/utils.js": "./src/utils.js?v=17",
-          "./src/version.js": "./src/version.js?v=17",
-          "./src/viewguard.js": "./src/viewguard.js?v=17",
-          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=17",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=17",
-          "./src/levels/level.js": "./src/levels/level.js?v=17",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=17",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=17",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=17",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=17",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=17",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=17"
+          "./src/main.js": "./src/main.js?v=18",
+          "./src/ai.js": "./src/ai.js?v=18",
+          "./src/audio.js": "./src/audio.js?v=18",
+          "./src/camera.js": "./src/camera.js?v=18",
+          "./src/character.js": "./src/character.js?v=18",
+          "./src/env.js": "./src/env.js?v=18",
+          "./src/game.js": "./src/game.js?v=18",
+          "./src/health.js": "./src/health.js?v=18",
+          "./src/input.js": "./src/input.js?v=18",
+          "./src/records.js": "./src/records.js?v=18",
+          "./src/relay.js": "./src/relay.js?v=18",
+          "./src/materials.js": "./src/materials.js?v=18",
+          "./src/names.js": "./src/names.js?v=18",
+          "./src/net.js": "./src/net.js?v=18",
+          "./src/netmatch.js": "./src/netmatch.js?v=18",
+          "./src/particles.js": "./src/particles.js?v=18",
+          "./src/physics.js": "./src/physics.js?v=18",
+          "./src/ranked.js": "./src/ranked.js?v=18",
+          "./src/ui.js": "./src/ui.js?v=18",
+          "./src/utils.js": "./src/utils.js?v=18",
+          "./src/version.js": "./src/version.js?v=18",
+          "./src/viewguard.js": "./src/viewguard.js?v=18",
+          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=18",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=18",
+          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=18",
+          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=18",
+          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=18",
+          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=18",
+          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=18",
+          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=18",
+          "./src/levels/level.js": "./src/levels/level.js?v=18",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=18",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=18",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=18",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=18",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=18",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=18"
         }
       }
     </script>

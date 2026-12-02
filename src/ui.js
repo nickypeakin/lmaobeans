@@ -371,6 +371,12 @@ export class UI {
         b.dataset.map = m.id;
         const name = document.createElement('b');
         name.textContent = m.title;
+        if (m.only) {
+          const tag = document.createElement('span');
+          tag.className = 'pr-only ' + m.only;
+          tag.textContent = m.only === 'ranked' ? 'Ranked only' : 'Unranked only';
+          name.append(' ', tag);
+        }
         const blurb = document.createElement('span');
         blurb.className = 'pr-blurb';
         blurb.textContent = m.blurb;

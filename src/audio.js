@@ -116,6 +116,12 @@ export class Sound {
     this.noise(0.2, { vol: 0.4 * v, f0: 1400, f1: 180, type: 'lowpass', q: 0.9 });
     this.tone(150, 55, 0.22, { type: 'sine', vol: 0.32 * v });
   }
+  /** A xylophone-ish note (Toybox Trek's keys). */
+  note(freq, v = 1) {
+    this.tone(freq, freq, 0.35, { type: 'triangle', vol: 0.16 * v });
+    this.tone(freq * 2, freq * 2, 0.12, { type: 'sine', vol: 0.05 * v });
+  }
+
   checkpoint() {
     this.tone(784, 784, 0.12, { type: 'triangle', vol: 0.14 });
     this.tone(1175, 1175, 0.22, { type: 'triangle', vol: 0.14, delay: 0.08 });

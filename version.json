@@ -1,10 +1,11 @@
 {
-  "version": 17,
+  "version": 18,
   "date": "2026-12-02",
   "notes": [
-    "Play online on the website: press Play and you're matched with other people who pressed Play, up to 4 per show.",
-    "Party links: make one in the Online tab and send it to friends to play together.",
-    "More checkpoints on every race and final map, with a Checkpoint! message when you reach one.",
-    "No more little dust clouds when a peanut lands or respawns."
+    "Six new maps: Ranked and Unranked each get their own race, survival map and final (Gearworks, Syrup Surge, Comet Causeway in Ranked; Toybox Trek, Popcorn Pan, Pillow Peak in Unranked).",
+    "Bellyflop: press jump again in the air to flop forward.",
+    "The camera swings round arch signs so they don't block your view.",
+    "A new lobby: a merry-go-round cake, and a diving board onto a jelly for bellyflop practice.",
+    "Customize is now spelled the American way."
   ]
 }
