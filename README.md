@@ -1,0 +1,91 @@
+# Wobble Rumble
+
+A 3D party-royale obstacle game that runs in the browser. You and 23 bots race, survive and scramble through three rounds. Only one wobbler takes the crown.
+
+Built with [three.js](https://threejs.org/), which is vendored in `vendor/`. It uses plain ES modules, so there's no build step and nothing to install.
+
+## Play it locally
+
+Browsers block ES modules on `file://` URLs, so serve the folder over HTTP with any static server.
+
+Python:
+
+```bash
+python3 -m http.server 8000
+```
+
+Or Node:
+
+```bash
+npx serve .
+```
+
+Then open http://localhost:8000. If you used `npx serve`, open the URL it prints instead.
+
+### Host it on GitHub Pages
+
+The game is fully static. In the repo, go to **Settings → Pages**, pick the branch and the `/ (root)` folder, and it's live.
+
+## Controls
+
+| Action | Keyboard / mouse | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD / arrow keys | Left stick | Left-side joystick |
+| Look | Mouse (click to lock) or Q / E | Right stick | Drag on the right side |
+| Jump | Space | A / Cross | JUMP button |
+| Dive / tackle | Shift or left click | B / X (Circle / Square) or RT | DIVE button |
+| Pause | Esc / P | Start | Pause button |
+| Mute | M | | Speaker button |
+
+Tips:
+- Dive while you're in the air to stretch a jump.
+- Diving into another wobbler knocks them over.
+- You can stand on other players' heads.
+
+## The rounds
+
+1. **Wobble Run** (race). Get past spinning sweepers, a punch bridge, sliding platforms over the goo, Boulder Hill and three turntables. The top 16 qualify.
+2. **Meteor Mayhem** (survival). Meteors crack the tiled island and the edges keep crumbling away. Stay on until half the field is gone or the 75s timer runs out.
+3. **Summit Star** (final). Climb the bumper ramp, cross the hammer bridge and the floating blocks, then grab the Golden Star on the summit to win.
+
+If you're eliminated, you can keep spectating or head back to the menu. Your name, colour, hat and mute setting are saved in your browser.
+
+## Project layout
+
+```
+index.html            page shell, HUD and menus
+style.css             UI styling, including the phone layout
+vendor/               three.js r170 (MIT, see THREE_LICENSE)
+src/
+  main.js             entry point
+  game.js             tournament flow, rounds, camera and HUD wiring
+  physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
+  character.js        wobbler model, movement, jump/dive/stun, tackles
+  ai.js               bot brains (racing, gap jumping, hazard timing, survival)
+  camera.js           third-person camera with wall avoidance
+  input.js            keyboard, mouse, touch and gamepad
+  audio.js            synthesized sound effects and music (WebAudio)
+  particles.js        instanced puffs, sparks and confetti
+  env.js              sky, clouds, goo sea and decorations
+  materials.js        shared materials and canvas-generated textures
+  names.js, ui.js, utils.js
+  levels/
+    level.js          base class and building helpers
+    menuStage.js      lobby island
+    wobbleRun.js      round 1
+    meteorMayhem.js   round 2
+    summitStar.js     round 3
+```
+
+### Adding a round
+
+1. Subclass `Level`.
+2. Build the course with `this.box(...)` and `this.cyl(...)`. Pass `poseAt(t, pos, quat)` to make a piece move. Bots can query future poses, which is how they time their jumps.
+3. Fill in `spawns`, `waypoints` and `checkpoints`.
+4. Add the round to `ROUNDS` in `src/game.js`.
+
+## Debug URL options
+
+- `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
+- `?speed=2` runs the simulation at 2× speed.
+- `window.__game` exposes the game object in the browser console.

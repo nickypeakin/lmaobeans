@@ -779,12 +779,40 @@ kbd {
   }
 
   .menu-panel {
-    max-height: 62vh;
-    padding: 18px;
+    max-height: 64vh;
+    padding: 18px 18px 0;
+  }
+
+  .menu-panel .btn.big {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
+  }
+
+  .menu-panel .how {
+    padding-bottom: 18px;
   }
 
   .logo {
-    font-size: 2.6rem;
+    font-size: 2.4rem;
+    flex-direction: row;
+    gap: 0.25em;
+  }
+
+  .logo .w2 {
+    padding-left: 0;
+  }
+
+  .tagline {
+    margin: 6px 0 4px;
+  }
+
+  .field-label {
+    margin: 8px 0 4px;
+  }
+
+  .swatches {
+    gap: 5px;
   }
 
   #topbar {

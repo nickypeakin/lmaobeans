@@ -59,9 +59,9 @@ export class SummitStar extends Level {
 
   build() {
     // ---------------- Start pad
-    this.box({ size: [18, 2, 16], pos: [0, -1, 0], color: '#ffd6a5', tex: 'tiles' });
-    this.box({ size: [20, 4, 1], pos: [0, 1, -8.5], color: '#ff5fa2', tex: 'stripes' });
-    for (const s of [-1, 1]) this.box({ size: [1, 1.6, 16], pos: [s * 9.5, 0.8, 0], color: '#7b5cff' });
+    this.box({ size: [18, 2, 20], pos: [0, -1, -2], color: '#ffd6a5', tex: 'tiles' });
+    this.box({ size: [20, 2, 1], pos: [0, 0.5, -12.5], color: '#ff5fa2', tex: 'stripes' });
+    for (const s of [-1, 1]) this.box({ size: [1, 1.6, 20], pos: [s * 9.5, 0.8, -2], color: '#7b5cff' });
     this.pillar(-5, 0, -2.1);
     this.pillar(5, 0, -2.1);
     this.gate = this.box({
@@ -251,7 +251,7 @@ export class SummitStar extends Level {
       { x: 0, z: 116, w: 0, reach: -999 },
     ];
     this.spawns = [];
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) this.spawns.push({ x: -6.5 + k * 2.6, y: 0.6, z: 1 - r * 2, facing: 0 });
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) this.spawns.push({ x: -6.5 + k * 2.6, y: 0.6, z: 5 - r * 2, facing: 0 });
   }
 
   update(dt) {

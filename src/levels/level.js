@@ -113,7 +113,7 @@ export class Level {
     const signMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
     const plain = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(width * 0.55, 2.2, 0.5), [plain, plain, plain, plain, signMat, signMat]);
-    sign.position.set(x, baseY + h - 0.6, z);
+    sign.position.set(x, baseY + h - 1.75, z);
     sign.castShadow = true;
     this.group.add(sign);
     const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.6, 0.6), plain);

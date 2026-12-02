@@ -54,9 +54,9 @@ export class WobbleRun extends Level {
 
   build() {
     // ---------------- Start pad
-    this.box({ size: [22, 2, 16], pos: [0, -1, -1], color: '#b8e6ff', tex: 'tiles' });
-    this.box({ size: [24, 4, 1], pos: [0, 1, -9.5], color: '#7b5cff', tex: 'stripes' });
-    for (const s of [-1, 1]) this.box({ size: [1, 1.6, 16], pos: [s * 11.5, 0.8, -1], color: '#ff6fb5' });
+    this.box({ size: [22, 2, 20], pos: [0, -1, -3], color: '#b8e6ff', tex: 'tiles' });
+    this.box({ size: [24, 2, 1], pos: [0, 0.5, -13.5], color: '#7b5cff', tex: 'stripes' });
+    for (const s of [-1, 1]) this.box({ size: [1, 1.6, 20], pos: [s * 11.5, 0.8, -3], color: '#ff6fb5' });
     this.pillar(-6, -1, -2.1);
     this.pillar(6, -1, -2.1);
     this.gate = this.box({
@@ -198,15 +198,15 @@ export class WobbleRun extends Level {
         new THREE.MeshStandardMaterial({ color: '#ff8a3d', roughness: 0.5, side: THREE.DoubleSide }),
       );
       chute.rotation.x = Math.PI / 2;
-      chute.position.set(x, 9.4, 135.5);
+      chute.position.set(x, 13, 135.5);
       chute.castShadow = true;
       this.group.add(chute);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.25, 10, 24), mat('#ffd23f'));
-      ring.position.set(x, 9.4, 133.5);
+      ring.position.set(x, 13, 133.5);
       this.group.add(ring);
     }
-    this.box({ size: [18, 0.6, 1], pos: [0, 11.4, 136], color: '#7b5cff', collide: false });
-    for (const s of [-1, 1]) this.box({ size: [0.8, 5.4, 0.8], pos: [s * 8.6, 8.7, 136], color: '#7b5cff' });
+    this.box({ size: [18, 0.6, 1], pos: [0, 15, 136], color: '#7b5cff', collide: false });
+    for (const s of [-1, 1]) this.box({ size: [0.8, 9, 0.8], pos: [s * 8.6, 10.5, 136], color: '#7b5cff' });
 
     // ---------------- Section E: turntables
     const disks = [
@@ -278,13 +278,13 @@ export class WobbleRun extends Level {
       { x: 0, z: 184, w: 9 },
     ];
     this.spawns = [];
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) this.spawns.push({ x: -9 + k * 3, y: 0.6, z: -1.5 - r * 2, facing: 0 });
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) this.spawns.push({ x: -9 + k * 3, y: 0.6, z: 4 - r * 2, facing: 0 });
   }
 
   spawnBall() {
     const x = pick([-5, 0, 5]) + rand(-0.4, 0.4);
     const obj = new THREE.Object3D();
-    obj.position.set(x, 9.4, 133.2);
+    obj.position.set(x, 13, 133.2);
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
     mesh.castShadow = true;
     obj.add(mesh);

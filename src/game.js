@@ -130,6 +130,8 @@ export class Game {
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // Portrait screens get a taller field of view so the sides aren't cropped away.
+    this.camera.fov = w / h < 1 ? 80 : 62;
     this.camera.updateProjectionMatrix();
   }
 
@@ -149,6 +151,7 @@ export class Game {
     if (this.level) this.level.dispose();
     this.chars = [];
     this.playerChar = null;
+    this.marker = null;
     this.winner = null;
     this.particles.clear();
     this.level = level;
@@ -256,6 +259,17 @@ export class Game {
       if (p.isPlayer) this.playerChar = c;
     });
     this.spectating = !this.playerChar;
+    if (this.playerChar) {
+      // Bouncing "this is you" arrow, shown around the start.
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.6, 4),
+        new THREE.MeshStandardMaterial({ color: '#ffe14d', emissive: '#ffb800', emissiveIntensity: 0.5, roughness: 0.4 }),
+      );
+      arrow.rotation.x = Math.PI;
+      arrow.position.y = 2.1;
+      this.playerChar.root.add(arrow);
+      this.marker = arrow;
+    } else this.marker = null;
     this.spectateTarget = null;
     this.spectateAt = null;
     this.qualifiedCount = 0;
@@ -398,6 +412,14 @@ export class Game {
     }
     const t = this.level ? this.level.time : 0;
     for (const c of this.chars) c.animate(dt, t);
+    if (this.marker) {
+      const show = this.state === 'intro' || this.state === 'countdown' || (this.state === 'play' && this.stateTime < 3);
+      this.marker.visible = show;
+      if (show) {
+        this.marker.position.y = 2.1 + Math.abs(Math.sin(t * 5)) * 0.35;
+        this.marker.rotation.y += dt * 3;
+      }
+    }
     this.particles.update(dt);
     this.updateTags();
     this.updateSun();
@@ -546,6 +568,12 @@ export class Game {
       if (!c.eliminated) c.frozen = true;
     }
     const pc = this.playerChar;
+    if (pc && pc.eliminated) {
+      // Don't leave the camera staring into the goo.
+      this.spectating = true;
+      this.spectateAt = null;
+      this.spectateTarget = null;
+    }
     if (L.type === 'final') {
       const w = this.winner;
       const youWon = w && w.isPlayer;
@@ -676,7 +704,7 @@ export class Game {
   updateFollowCamera(dt) {
     const f = this.focusTarget();
     if (!f) return;
-    this.cam.update(dt, f.pos, this.input);
+    this.cam.update(dt, f.pos, this.input, this.level ? this.level.world : null);
     this.shadowFocus.copy(f.pos);
   }
 

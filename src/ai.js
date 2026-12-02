@@ -18,6 +18,8 @@ export class Brain {
     this.dir = new THREE.Vector3(0, 0, 1);
     this.think = rand(0, 0.2);
     this.brake = 0;
+    this.brakeTime = 0;
+    this.commit = 0;
     this.waiting = 0;
     this.edgeTimer = 0;
     this.holdEdge = false;
@@ -38,6 +40,8 @@ export class Brain {
     this.lateral = rand(-1, 1);
     this.waiting = 0;
     this.brake = 0;
+    this.brakeTime = 0;
+    this.commit = 0;
     this.holdEdge = false;
     this.bestZ = -Infinity;
     this.stuck = 0;
@@ -72,6 +76,8 @@ export class Brain {
 
     this.think -= dt;
     this.brake -= dt;
+    this.commit -= dt;
+    this.brakeTime = this.brake > 0 ? this.brakeTime + dt : Math.max(0, this.brakeTime - dt * 0.4);
     this.dodgeTimer -= dt;
     if (this.dodgeTimer <= 0) this.dodge = 0;
     if (this.dodge) {
@@ -143,7 +149,7 @@ export class Brain {
     const c = this.c;
     const w = this.L.world;
     const t = this.L.time;
-    if (!c.grounded || c.state !== 'normal') return;
+    if (!c.grounded || c.state !== 'normal' || this.commit > 0) return;
     const feet = c.pos.y - c.radius;
     for (const la of [0.18, 0.36]) {
       _p.set(c.pos.x + this.dir.x * c.speed * la, c.pos.y, c.pos.z + this.dir.z * c.speed * la);
@@ -151,11 +157,48 @@ export class Brain {
       if (!h) continue;
       if (h.top - feet < 1.3) {
         if (Math.random() < 0.45 + 0.5 * this.skill) c.jump();
-      } else if (!w.hazardAt(c.pos, c.radius + 0.1, t + la)) {
-        this.brake = 0.3 + rand(0, 0.2);
+        return;
       }
+      // Already in its path: pushing on is safer than stopping.
+      if (w.hazardAt(c.pos, c.radius + 0.1, t + la)) return;
+      // A tall hazard ahead. Sidestep into a lane that stays clear while we cross.
+      const s = this.lateral >= 0 ? 1 : -1;
+      for (const off of [1.8 * s, -1.8 * s, 3.4 * s, -3.4 * s]) {
+        if (Math.random() > 0.35 + 0.6 * this.skill) break;
+        if (this.laneClear(off, 0.8)) {
+          this.dodge = Math.sign(off);
+          this.dodgeTimer = Math.abs(off) / 5.5;
+          return;
+        }
+      }
+      // Nothing clear: wait for a gap, but not forever.
+      if (this.brakeTime > 1.2 + this.skill * 1.8) {
+        this.brakeTime = 0;
+        this.commit = 0.9;
+        return;
+      }
+      this.brake = 0.2 + rand(0, 0.15);
       return;
     }
+  }
+
+  /** Would running on, shifted sideways by `off`, stay clear of hazards for `span` seconds? */
+  laneClear(off, span) {
+    const c = this.c;
+    const w = this.L.world;
+    const t = this.L.time;
+    const sp = c.speed;
+    const ex = c.pos.x + off;
+    const ez = c.pos.z + this.dir.z * 1.5;
+    const g = w.groundAt(ex, c.pos.y + 1, ez, 3, t + 0.3);
+    if (!g || g.y < c.pos.y - c.radius - 0.8) return false;
+    for (let k = 1; k <= 7; k++) {
+      const tk = (k / 7) * span;
+      const shift = off * Math.min(1, tk / 0.35);
+      _p.set(c.pos.x + this.dir.x * sp * tk + shift, c.pos.y, c.pos.z + this.dir.z * sp * tk);
+      if (w.hazardAt(_p, c.radius + 0.12, t + tk)) return false;
+    }
+    return true;
   }
 
   checkBalls() {
