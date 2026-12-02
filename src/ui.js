@@ -125,7 +125,7 @@ export class UI {
     this.$('hint').classList.toggle('fade', !on);
   }
 
-  spectate(name) {
+  spectate(name, note = '') {
     const el = this.$('spectate');
     if (!name) {
       el.classList.add('hidden');
@@ -133,9 +133,15 @@ export class UI {
     }
     el.classList.remove('hidden');
     el.innerHTML = '';
+    if (note) {
+      const n = document.createElement('span');
+      n.className = 'spec-note';
+      n.textContent = note;
+      el.append(n, ' ');
+    }
     const b = document.createElement('b');
     b.textContent = name;
-    el.append('Spectating ', b, ' · click or Space to switch');
+    el.append('Spectating ', b, this.g.input.isTouch ? ' · tap to switch' : ' · click or Space to switch');
   }
 
   showIntro({ round, total, name, desc, goal, spectating }) {

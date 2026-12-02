@@ -381,7 +381,9 @@ export class Game {
           this.spectateAt = null;
           this.spectating = true;
           this.spectateTarget = null;
-          this.ui.spectate(this.focusTarget()?.name);
+          this.hintTimer = 0;
+          this.ui.hint(false);
+          this.ui.spectate(this.focusTarget()?.name, this.spectateNote());
         }
         if (this.hintTimer > 0) {
           this.hintTimer -= dt;
@@ -520,6 +522,10 @@ export class Game {
     if (c.isPlayer) {
       this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${this.qualifiedCount}` });
       this.sound.qualify();
+      // Hand the player's wobbler to a bot brain so it celebrates on its own,
+      // then switch the camera over to the racers still on the course.
+      if (!c.brain) c.brain = new Brain(c, this.level);
+      this.spectateAt = this.stateTime + 2.2;
     } else this.sfx('pop', c);
   }
 
@@ -693,11 +699,16 @@ export class Game {
     return cands[(i + 1) % cands.length];
   }
 
+  spectateNote() {
+    const pc = this.playerChar;
+    return pc && pc.finished && !pc.eliminated ? 'You qualified!' : '';
+  }
+
   handleSpectateInput() {
     if (!this.spectating) return;
     if (this.input.pressed('Space') || this.input.clicked || this.input.pressed('PadJump')) {
       this.spectateTarget = this.pickSpectate(true);
-      if (this.state === 'play') this.ui.spectate(this.spectateTarget?.name);
+      if (this.state === 'play') this.ui.spectate(this.spectateTarget?.name, this.spectateNote());
     }
   }
 

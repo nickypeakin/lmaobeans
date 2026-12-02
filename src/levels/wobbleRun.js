@@ -25,11 +25,11 @@ export class WobbleRun extends Level {
     super(game);
     this.name = WobbleRun.title;
     this.type = 'race';
-    this.desc = 'Hop the sweepers, survive the punch bridge, ride the sliding platforms and climb Boulder Hill.';
+    this.desc = 'Hop the spinners, survive the punch bridge, ride the sliding platforms, climb Boulder Hill and bounce over the pistons to the finish.';
     this.killY = -14;
-    this.timeLimit = 150;
-    this.finishZ = 172;
-    this.finishArea = { x0: -10, x1: 10, z0: 176, z1: 188 };
+    this.timeLimit = 170;
+    this.finishZ = 195;
+    this.finishArea = { x0: -10, x1: 10, z0: 199, z1: 211 };
     buildEnvironment(this, {
       top: '#2f9bff',
       mid: '#9ad8ff',
@@ -44,7 +44,8 @@ export class WobbleRun extends Level {
     this.ballMat = mat('#7b5cff', { tex: 'dots', roughness: 0.4 });
     this.build();
     this.introPath = [
-      [new THREE.Vector3(18, 24, 196), new THREE.Vector3(0, 6, 172)],
+      [new THREE.Vector3(18, 27, 222), new THREE.Vector3(0, 9, 195)],
+      [new THREE.Vector3(-16, 16, 186), new THREE.Vector3(0, 6, 178)],
       [new THREE.Vector3(20, 20, 140), new THREE.Vector3(0, 5, 120)],
       [new THREE.Vector3(-18, 16, 92), new THREE.Vector3(0, 0, 80)],
       [new THREE.Vector3(16, 12, 40), new THREE.Vector3(0, 0, 25)],
@@ -77,26 +78,37 @@ export class WobbleRun extends Level {
     this.box({ size: [18, 2, 34], pos: [0, -1, 24], color: '#ffe680', tex: 'tiles' });
     this.pillar(0, 16, -2.1);
     this.pillar(0, 32, -2.1);
+    // Three spinners, each a little nastier: a low bar, a double bar, then a
+    // low bar with a high bar above it spinning the other way (don't jump too early!).
     const sweepers = [
-      [14, 1.35, 0],
-      [24, -1.7, 1.2],
-      [34, 2.0, 2.5],
+      { z: 14, bars: [{ y: 0.5, w: 1.35, ph: 0 }] },
+      { z: 24, bars: [{ y: 0.5, w: -1.25, ph: 1.2 }, { y: 0.5, w: -1.25, ph: 1.2 + Math.PI / 2 }] },
+      { z: 34, bars: [{ y: 0.5, w: 1.7, ph: 2.5 }, { y: 2.05, w: -1.15, ph: 0.4, len: 13 }] },
     ];
-    for (const [z, w, ph] of sweepers) {
-      this.cyl({ radius: 0.9, height: 1.8, pos: [0, 0.9, z], color: '#7b5cff' });
-      this.cyl({ radius: 1.1, height: 0.3, pos: [0, 1.95, z], color: '#ffd23f', collide: false });
-      this.box({
-        size: [16.8, 0.6, 0.6],
-        pos: [0, 0.5, z],
-        color: '#ff4f8b',
-        tex: 'stripes',
-        tile: 1,
-        knock: 0.7,
-        poseAt: (t, p, q) => {
-          p.set(0, 0.5, z);
-          q.setFromAxisAngle(Y, t * w + ph);
-        },
-      });
+    for (const { z, bars } of sweepers) {
+      const tall = bars.some((b) => b.y > 1);
+      const postH = tall ? 2.6 : 1.8;
+      this.cyl({ radius: 0.9, height: postH, pos: [0, postH / 2, z], color: '#7b5cff' });
+      this.cyl({ radius: 1.1, height: 0.3, pos: [0, postH + 0.15, z], color: '#ffd23f', collide: false });
+      for (const b of bars) {
+        this.box({
+          size: [b.len ?? 16.8, 0.6, 0.6],
+          pos: [0, b.y, z],
+          color: b.y > 1 ? '#ff8a3d' : '#ff4f8b',
+          tex: 'stripes',
+          tile: 1,
+          knock: 0.7,
+          poseAt: (t, p, q) => {
+            p.set(0, b.y, z);
+            q.setFromAxisAngle(Y, t * b.w + b.ph);
+          },
+        });
+      }
+    }
+    this.bunting([[-8.8, 4.2, 7.5], [-8.8, 4.2, 24], [-8.8, 4.2, 40.5]]);
+    this.bunting([[8.8, 4.2, 7.5], [8.8, 4.2, 24], [8.8, 4.2, 40.5]]);
+    for (const [x, z] of [[-8.8, 7.5], [-8.8, 24], [-8.8, 40.5], [8.8, 7.5], [8.8, 24], [8.8, 40.5]]) {
+      this.cyl({ radius: 0.14, height: 4.4, pos: [x, 2.2, z], color: '#ffffff', collide: false });
     }
 
     // ---------------- Section B: punch bridge
@@ -130,6 +142,11 @@ export class WobbleRun extends Level {
           q.identity();
         },
       });
+    }
+
+    for (const side of [-1, 1]) {
+      this.bunting([46, 52.5, 59, 65.5].map((z) => [side * 10.6, 3.1, z]));
+      for (const z of [46, 52.5, 59, 65.5]) this.cyl({ radius: 0.12, height: 1, pos: [side * 10.6, 2.7, z], color: '#ffffff', collide: false });
     }
 
     // ---------------- Section C: sliding platforms over the goo
@@ -245,14 +262,67 @@ export class WobbleRun extends Level {
       }
     }
 
-    // ---------------- Finish
-    this.box({ size: [24, 2, 23], pos: [0, 5, 178.5], color: '#fff3b0', tex: 'tiles' });
-    this.pillar(-7, 178, 3.9);
-    this.pillar(7, 178, 3.9);
-    for (const s of [-1, 1]) this.box({ size: [0.8, 1.6, 23], pos: [s * 12.4, 6.8, 178.5], color: '#ff6fb5' });
-    this.box({ size: [25.6, 3, 0.8], pos: [0, 7.5, 190.4], color: '#7b5cff', tex: 'stripes' });
-    this.box({ size: [24, 0.06, 1.4], pos: [0, 6.03, 172], material: mat('#ffffff', { tex: 'checker' }), collide: false, castShadow: false });
-    this.makeArch(0, 172, 6, 25, '#ff5fa2', 'FINISH', '#ffffff');
+    // ---------------- Section F: piston hop and the big bounce
+    this.box({ size: [14, 2, 4], pos: [0, 5, 169], color: '#ffe680', tex: 'tiles' });
+    this.pillar(0, 169, 3.9);
+    this.makeArch(0, 169.4, 6, 14.4, '#3ec6ff', 'PISTON HOP', '#ffffff');
+    this.pistonRows = [];
+    const sleeveMat = mat('#9d8cff', { roughness: 0.5 });
+    [174, 178.5, 183].forEach((z, ri) => {
+      const cols = [];
+      [-4, 0, 4].forEach((x, ci) => {
+        const ph = ri * 1.35 + ci * 2.2;
+        const w = 2.1 + ((ri + ci) % 3) * 0.25;
+        const topAt = (t) => 6 + 1.15 * Math.sin(w * t + ph);
+        this.box({
+          size: [3, 6, 3],
+          pos: [x, 3, z],
+          color: ci === 1 ? '#ff5fa2' : '#ffd23f',
+          tex: 'stripes',
+          tile: 1.5,
+          poseAt: (t, p, q) => {
+            p.set(x, topAt(t) - 3, z);
+            q.identity();
+          },
+        });
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.4, 8, 24), sleeveMat);
+        sleeve.position.set(x, -0.6, z);
+        sleeve.receiveShadow = true;
+        this.group.add(sleeve);
+        cols.push(x);
+      });
+      this.pistonRows.push(cols);
+    });
+    const nearestCol = (xs) => (c) => xs.reduce((best, x) => (Math.abs(x - c.pos.x) < Math.abs(best - c.pos.x) ? x : best), xs[0]);
+
+    // Low deck with a full-width bounce strip that launches you up to the finish.
+    this.box({ size: [14, 2, 3.5], pos: [0, 4, 187.75], color: '#b8e6ff', tex: 'tiles' });
+    this.box({ size: [14, 1, 2.5], pos: [0, 4.5, 190.75], color: '#4be3a1', tex: 'stripes', tile: 1, bounce: 17 });
+    this.pillar(0, 188.5, 2.9);
+    for (const x of [-5.25, -1.75, 1.75, 5.25]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.16, 8, 24), mat('#ffffff'));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 5.06, 190.75);
+      this.group.add(ring);
+    }
+
+    // ---------------- Finish (raised)
+    this.box({ size: [24, 2, 23], pos: [0, 8, 203.5], color: '#fff3b0', tex: 'tiles' });
+    this.pillar(-7, 203, 6.9);
+    this.pillar(7, 203, 6.9);
+    for (const s of [-1, 1]) this.box({ size: [0.8, 1.6, 23], pos: [s * 12.4, 9.8, 203.5], color: '#ff6fb5' });
+    this.box({ size: [25.6, 3, 0.8], pos: [0, 10.5, 215.4], color: '#7b5cff', tex: 'stripes' });
+    this.box({ size: [24, 0.06, 1.4], pos: [0, 9.03, 195], material: mat('#ffffff', { tex: 'checker' }), collide: false, castShadow: false });
+    this.makeArch(0, 195, 9, 25, '#ff5fa2', 'FINISH', '#ffffff');
+    for (const s of [-1, 1]) {
+      this.balloons(s * 11.8, 9, 196.5);
+      this.balloons(s * 11.8, 9, 213);
+      this.bunting([[s * 12.4, 13.2, 195], [s * 12.4, 12.4, 215]]);
+    }
+    this.balloons(-10.4, 0, 7.3);
+    this.balloons(10.4, 0, 7.3);
+    this.balloons(-8.4, 7.6, 140);
+    this.balloons(8.4, 7.6, 140);
 
     // ---------------- Checkpoints, waypoints, spawns
     this.checkpoints = [
@@ -260,6 +330,7 @@ export class WobbleRun extends Level {
       { z: 41.5, spawn: [0, 1, 44], w: 3.5, d: 1.5, wp: 1 },
       { z: 97.5, spawn: [0, 1, 99.5], w: 6, d: 1.5, wp: 6 },
       { z: 131.5, spawn: [0, 7, 139], w: 6, d: 0.8, wp: 8 },
+      { z: 167.5, spawn: [0, 7, 169.2], w: 5, d: 0.6, wp: 12 },
     ];
     this.waypoints = [
       { x: 0, z: 7, w: 7 },
@@ -274,8 +345,13 @@ export class WobbleRun extends Level {
       { x: -1.5, z: 145.4, w: 1, reach: 0.5 },
       { x: 1.8, z: 154, w: 1, reach: 0.5 },
       { x: -0.5, z: 162.6, w: 1, reach: 0.5 },
-      { x: 0, z: 173, w: 8 },
-      { x: 0, z: 184, w: 9 },
+      { x: 0, z: 169.5, w: 4 },
+      { z: 174, dyn: nearestCol(this.pistonRows[0]) },
+      { z: 178.5, dyn: nearestCol(this.pistonRows[1]) },
+      { z: 183, dyn: nearestCol(this.pistonRows[2]) },
+      { x: 0, z: 192, w: 5 },
+      { x: 0, z: 196, w: 8 },
+      { x: 0, z: 207, w: 9 },
     ];
     this.spawns = [];
     for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) this.spawns.push({ x: -9 + k * 3, y: 0.6, z: 4 - r * 2, facing: 0 });
@@ -339,6 +415,7 @@ export class WobbleRun extends Level {
   }
 
   update() {
+    this.updateBalloons();
     const g = this.gate;
     if (g && g.col.enabled && this.started && this.time - this.startTime > 0.7) {
       g.col.enabled = false;
@@ -347,6 +424,6 @@ export class WobbleRun extends Level {
   }
 
   isFinished(c) {
-    return c.pos.z > this.finishZ && c.pos.y > 4;
+    return c.pos.z > this.finishZ && c.pos.y > 7.5;
   }
 }

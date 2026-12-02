@@ -44,7 +44,7 @@ Tips:
 
 ## The rounds
 
-1. **Wobble Run** (race). Get past spinning sweepers, a punch bridge, sliding platforms over the goo, Boulder Hill and three turntables. The top 16 qualify.
+1. **Wobble Run** (race). Get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish. The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
 2. **Meteor Mayhem** (survival). Meteors crack the tiled island and the edges keep crumbling away. Stay on until half the field is gone or the 75s timer runs out.
 3. **Summit Star** (final). Climb the bumper ramp, cross the hammer bridge and the floating blocks, then grab the Golden Star on the summit to win.
 

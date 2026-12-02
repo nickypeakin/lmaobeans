@@ -455,6 +455,20 @@ kbd {
   color: var(--yellow);
 }
 
+#spectate .spec-note {
+  color: var(--green);
+}
+
+@media (max-width: 720px) {
+  #spectate {
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    font-size: 14px;
+  }
+}
+
 #hint {
   position: absolute;
   bottom: 18px;

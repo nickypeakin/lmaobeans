@@ -121,6 +121,90 @@ export class Level {
     this.group.add(beam);
   }
 
+  /**
+   * Strings of pennant flags hung between consecutive [x, y, z] points (visual only).
+   * Each string sags a little in the middle.
+   */
+  bunting(points, colors = ['#ff5fa2', '#ffd23f', '#3ec6ff', '#4be3a1', '#7b5cff', '#ff8a3d'], spacing = 0.95) {
+    const flags = [];
+    const line = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x0, y0, z0] = points[i];
+      const [x1, y1, z1] = points[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const sag = Math.min(1.2, len * 0.06);
+      const n = Math.max(2, Math.round(len / spacing));
+      const at = (u) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - sag * 4 * u * (1 - u), z0 + (z1 - z0) * u];
+      for (let k = 0; k <= 16; k++) line.push(...at(k / 16));
+      const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      for (let k = 1; k < n; k++) flags.push({ p: at(k / n), yaw });
+    }
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.32, 0, 0, 0.32, 0, 0, 0, -0.62, 0], 3));
+    tri.computeVertexNormals();
+    const inst = new THREE.InstancedMesh(tri, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6 }), flags.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const c = new THREE.Color();
+    const one = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    flags.forEach((f, i) => {
+      q.setFromAxisAngle(up, f.yaw);
+      m.compose(new THREE.Vector3(...f.p), q, one);
+      inst.setMatrixAt(i, m);
+      inst.setColorAt(i, c.set(colors[i % colors.length]));
+    });
+    this.group.add(inst);
+    // Each segment is its own polyline so strings don't join across gaps.
+    const segs = [];
+    for (let i = 0; i < line.length / 3 - 1; i++) {
+      if ((i + 1) % 17 === 0) continue;
+      segs.push(line[i * 3], line[i * 3 + 1], line[i * 3 + 2], line[i * 3 + 3], line[i * 3 + 4], line[i * 3 + 5]);
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+    this.group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#ffffff' })));
+  }
+
+  /** A bobbing bunch of balloons tied to a point (visual only). Call updateBalloons() each frame. */
+  balloons(x, y, z, colors = ['#ff5fa2', '#ffd23f', '#3ec6ff', '#4be3a1', '#7b5cff']) {
+    if (!this.balloonGeo) {
+      this.balloonGeo = new THREE.SphereGeometry(0.55, 16, 12);
+      this.balloonGeo.scale(1, 1.2, 1);
+      this.balloonBunches = [];
+    }
+    const bunch = new THREE.Group();
+    bunch.position.set(x, y, z);
+    const lines = [];
+    const n = colors.length;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = i === 0 ? 0 : 0.75;
+      const bx = Math.cos(a) * r;
+      const bz = Math.sin(a) * r;
+      const by = 2.2 + (i === 0 ? 0.9 : (i % 2) * 0.45);
+      const b = new THREE.Mesh(this.balloonGeo, mat(colors[i], { roughness: 0.25 }));
+      b.position.set(bx, by, bz);
+      b.castShadow = true;
+      bunch.add(b);
+      lines.push(0, 0, 0, bx, by - 0.66, bz);
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+    bunch.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#ffffff' })));
+    this.group.add(bunch);
+    this.balloonBunches.push({ g: bunch, ph: Math.random() * 6.28 });
+  }
+
+  updateBalloons() {
+    if (!this.balloonBunches) return;
+    const t = this.time;
+    for (const b of this.balloonBunches) {
+      b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.07;
+      b.g.rotation.x = Math.cos(t * 0.9 + b.ph) * 0.07;
+    }
+  }
+
   start() {
     this.started = true;
     this.startTime = this.time;
