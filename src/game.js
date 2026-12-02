@@ -8,7 +8,7 @@ import { Brain } from './ai.js';
 import { UI } from './ui.js';
 import { updateEnvironment } from './env.js';
 import { makeBots, COLORS } from './names.js';
-import { RankedStore, rankOf, raceRP, RP, fmtRP } from './ranked.js';
+import { RankedStore, rankOf, raceRP, RP, fmtRP, botLevel } from './ranked.js';
 import { MenuStage } from './levels/menuStage.js';
 import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
@@ -109,7 +109,9 @@ export class Game {
       onChange: (s) => {
         this.settings = s;
         saveSettings(s);
+        this.ranked.setProfile(s);
         this.refreshPreview();
+        this.refreshModes();
       },
       onMode: (m) => {
         this.settings.mode = m;
@@ -120,6 +122,8 @@ export class Game {
       },
       onPlay: () => this.enterLobby(),
     });
+    this.ranked.setProfile(this.settings);
+    this.menuShift = 0;
     this.refreshModes();
     this.ranked.onChange(() => {
       this.refreshModes();
@@ -221,7 +225,7 @@ export class Game {
     this.preview.brain = new Brain(this.preview, this.level, 'preview');
     makeBots(7).forEach((p, i) => {
       const c = this.makeChar(p);
-      const a = (i / 7) * TAU + 0.3;
+      const a = Math.PI * (1.1 + (0.8 * i) / 6); // behind your banana, away from the camera
       c.place(Math.cos(a) * 5.5, 0.6, Math.sin(a) * 5.5, rand(0, TAU));
       c.brain = new Brain(c, this.level, 'menu');
     });
@@ -230,6 +234,12 @@ export class Game {
 
   refreshModes() {
     this.ui.renderModes(this.settings.mode, this.ranked.rank);
+    this.ui.renderPlayerCard(this.settings, this.ranked.rec);
+  }
+
+  /** Bot difficulty for the next match: ranked lobbies match your tier and MMR. */
+  lobbyLevel(ranked) {
+    return ranked ? botLevel(this.ranked.rank, this.ranked.rec.mmr) : 0;
   }
 
   refreshPreview() {
@@ -262,6 +272,7 @@ export class Game {
     this.sound.startMusic();
     this.paused = false;
     this.ui.hide('menu');
+    this.ui.openPanel(null);
     this.ui.hide('results');
     this.ui.hide('pause');
     this.ui.hideIntro();
@@ -274,7 +285,7 @@ export class Game {
     this.lobbyRanked = this.settings.mode === 'ranked';
     const rank = this.ranked.rank;
     this.participants = [player];
-    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyRanked ? rank.ti : 0);
+    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyLevel(this.lobbyRanked));
     this.playerChar = this.makeChar(player);
     this.playerChar.place(0, 0.6, 12.4, Math.PI);
     if (this.auto) this.playerChar.brain = new Brain(this.playerChar, L, 'lobby');
@@ -369,7 +380,7 @@ export class Game {
       for (const p of this.participants) p.out = false;
     } else {
       const player = this.playerParticipant();
-      this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name], ranked ? this.ranked.rank.ti : 0)];
+      this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyLevel(ranked))];
     }
     this.ui.lobbyMsg(null);
     this.match = null;
@@ -480,7 +491,7 @@ export class Game {
     switch (this.state) {
       case 'menu':
         this.simulate(dt);
-        this.updateMenuCamera();
+        this.updateMenuCamera(dt);
         break;
       case 'lobby':
         this.simulate(dt);
@@ -665,6 +676,7 @@ export class Game {
     if (c.isPlayer) {
       const place = this.qualifiedCount;
       const gain = this.rankedAward(`Qualified #${place}`, raceRP(place));
+      this.setPerf(0.35);
       this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${place}` + (this.match ? ` · ${fmtRP(gain)} RP` : '') });
       this.sound.qualify();
       // Hand the player's wobbler to a bot brain so it celebrates on its own,
@@ -680,6 +692,7 @@ export class Game {
     this.ui.feed(`${c.name} is out!`, c.color, c.isPlayer ? 'me bad' : 'bad');
     if (c.isPlayer) {
       const gain = this.rankedAward(`Outlasted ${outlasted} player${outlasted === 1 ? '' : 's'}`, outlasted * RP.outlast);
+      this.setPerf(0.35 + (0.3 * outlasted) / Math.max(1, this.chars.length - this.quota));
       this.ui.big('ELIMINATED', { cls: 'bad', dur: 2.6, sub: this.match ? `You outlasted ${outlasted} · ${fmtRP(gain)} RP` : 'Better luck next time!' });
       this.sound.eliminated();
       this.spectateAt = this.stateTime + 2.6;
@@ -837,7 +850,18 @@ export class Game {
     const st = this.ranked;
     const rank = st.rank;
     st.startMatch();
-    this.match = { startRp: st.rec.rp, startRank: rank, floor: rank.tierFloor, lines: [], total: 0, done: false, shown: false };
+    this.match = {
+      startRp: st.rec.rp,
+      startRank: rank,
+      startMMR: st.rec.mmr,
+      level: this.lobbyLevel(true),
+      perf: 0,
+      floor: rank.tierFloor,
+      lines: [],
+      total: 0,
+      done: false,
+      shown: false,
+    };
     this.addMatchLine(-1, 'Entry cost', rank.name, -rank.entry);
   }
 
@@ -857,6 +881,11 @@ export class Game {
     return rp;
   }
 
+  /** How far the player got this match (0–1), which drives the MMR change. */
+  setPerf(v) {
+    if (this.match && !this.match.done) this.match.perf = v;
+  }
+
   /** End-of-round RP, and wrap the match up once the player is out or it's over. */
   rankedRoundEnd() {
     const m = this.match;
@@ -866,12 +895,16 @@ export class Game {
     if (pc) {
       if (L.type === 'race' && !pc.finished) {
         const cp = Math.max(0, pc.checkpoint);
+        this.setPerf((0.3 * cp) / Math.max(1, L.checkpoints.length - 1));
         this.rankedAward(cp ? `Missed the cut · ${cp} checkpoint${cp === 1 ? '' : 's'}` : 'Missed the cut', cp * RP.checkpoint);
       } else if (L.type === 'survival' && !pc.eliminated) {
         this.rankedAward('Survived', RP.survive);
+        this.setPerf(0.7);
       } else if (L.type === 'final') {
-        if (this.winner === pc) this.rankedAward('Grabbed the Golden Star!', RP.win);
+        const won = this.winner === pc;
+        if (won) this.rankedAward('Grabbed the Golden Star!', RP.win);
         else this.rankedAward('Made the final', RP.finalist);
+        this.setPerf(won ? 1 : 0.75);
       }
     }
     const remaining = this.participants.filter((p) => !p.out);
@@ -884,6 +917,7 @@ export class Game {
     const m = this.match;
     m.done = true;
     if (won) this.ranked.addWin();
+    m.mmrDelta = this.ranked.applyMMR(won ? 1 : m.perf, m.level);
     m.endRp = this.ranked.rec.rp;
     m.endRank = rankOf(m.endRp);
     const a = m.startRank;
@@ -895,7 +929,12 @@ export class Game {
 
   /** Abandoning keeps whatever RP has already been applied (entry cost included). */
   abandonMatch() {
-    if (this.match && !this.match.done) this.match.done = true;
+    const m = this.match;
+    if (m && !m.done) {
+      // Leaving mid-match counts as a loss for MMR.
+      m.done = true;
+      this.ranked.applyMMR(0, m.level);
+    }
     this.match = null;
   }
 
@@ -915,6 +954,8 @@ export class Game {
         promoted: m.promoted,
         demoted: m.demoted,
         protected: m.endRp - m.startRp > m.total,
+        mmrTo: this.ranked.rec.mmr,
+        mmrDelta: m.mmrDelta,
         where: this.ranked.where,
       };
     }
@@ -968,16 +1009,20 @@ export class Game {
     this.shadowFocus.copy(f.pos);
   }
 
-  updateMenuCamera() {
+  /** Main lobby camera: your banana front and centre, sliding aside when a panel opens. */
+  updateMenuCamera(dt) {
     const wide = this.camera.aspect > 1.05;
     const t = this.level.time;
-    const sway = Math.sin(t * 0.3) * 0.4;
+    const sway = Math.sin(t * 0.3) * 0.2;
+    const target = wide && this.ui.panel ? 1.5 : 0;
+    this.menuShift += (target - this.menuShift) * Math.min(1, dt * 6);
+    const x = -this.menuShift;
     if (wide) {
-      this.camera.position.set(-2.4 + sway, 2.4, 8.6);
-      this.camera.lookAt(-2.4, 1.1, 0);
+      this.camera.position.set(x + sway, 1.65, 3.9);
+      this.camera.lookAt(x, 1.22, 0);
     } else {
-      this.camera.position.set(sway, 2.6, 10.5);
-      this.camera.lookAt(0, -0.6, 0);
+      this.camera.position.set(sway, 1.75, 4.8);
+      this.camera.lookAt(0, 1.05, 0);
     }
     this.shadowFocus.set(0, 0, 0);
   }

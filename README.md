@@ -44,9 +44,23 @@ Tips:
 - Diving into another banana knocks them over.
 - You can stand on other players' heads.
 
+## The main lobby
+
+The main menu is a lobby with your banana standing in the middle.
+
+- **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins.
+- **Customise**: change your name, colour and hat. Your banana updates as you go.
+- **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
+- **How to play**: the rounds, the controls and the ranked rules.
+- **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
+
+### Leaderboard
+
+The leaderboard needs the game opened in Claude, where it's shared by everyone who can play that copy. You get on it once you've played a ranked match. Only your name, colour, hat, RP, MMR, wins and match count are shared. Anywhere else, the board shows only you.
+
 ## Ranked and Unranked
 
-Pick a mode on the main menu before you play.
+Pick a mode in the main lobby before you play.
 
 - **Unranked**: just for fun. Nothing is at stake.
 - **Ranked**: climb from Bronze to Master with RP (ranked points). Master is the top rank.
@@ -71,8 +85,10 @@ Every ranked match costs an entry fee, so your match RP starts negative. Each ro
 How ranks work:
 - Bronze to Diamond each have four divisions, IV to I.
 - You can drop a division but never a whole tier.
-- Rivals get tougher as you climb.
+- Rivals are matched to your tier and MMR, so they get tougher as you climb.
 - RP is applied as you earn it, so quitting mid-match keeps the entry cost and whatever you've earned so far.
+
+MMR is a skill rating, separate from RP. It starts at 1000 and changes after every ranked match. The change depends on how far you got compared with what was expected against that lobby. You can gain RP and still lose MMR if a strong lobby was expected to go badly for you and went worse. Leaving a ranked match early counts as a loss for MMR.
 
 Where your rank is saved:
 - Played inside Claude, your rank is saved privately to your Claude account.
@@ -110,7 +126,7 @@ src/
   particles.js        instanced puffs, sparks and confetti
   env.js              sky, clouds, goo sea and decorations
   materials.js        shared materials and canvas-generated textures
-  ranked.js           ranked tiers, RP rules, badges and saving
+  ranked.js           ranked tiers, RP and MMR rules, badges, saving, leaderboard
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
@@ -130,7 +146,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=6`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=7`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

@@ -77,15 +77,60 @@ export function fmtRP(n) {
   return (n < 0 ? '\u2212' : '+') + Math.abs(n).toLocaleString('en-US');
 }
 
+// ------------------------------------------------------------------ MMR
+
+/**
+ * MMR is a skill rating, separate from RP. It starts at 1000 and moves after each
+ * ranked match by how far you got compared with what was expected against that
+ * lobby (Elo-style), so it can go down even when your RP goes up.
+ */
+export const MMR_START = 1000;
+const MMR_K = 40;
+
+/** The rating a ranked lobby plays at, from the bot difficulty level (0–5). */
+export function fieldRating(level) {
+  return MMR_START + 120 * level;
+}
+
+/** Ranked rivals are matched to both your tier and your MMR. */
+export function botLevel(rank, mmr) {
+  const fromMMR = Math.max(0, Math.min(5, (mmr - MMR_START) / 120));
+  return (rank.ti + fromMMR) / 2;
+}
+
+/** How a match went, 0 (out early) to 1 (won). */
+export function mmrChange(mmr, score, level) {
+  const expected = 1 / (1 + Math.pow(10, (fieldRating(level) - mmr) / 400));
+  return Math.round(MMR_K * (score - expected));
+}
+
 // ------------------------------------------------------------------ saving
 
 const KEY = 'wobble-rumble-ranked';
-const blank = () => ({ rp: 0, matches: 0, wins: 0, peak: 0, updated: 0 });
+const blank = () => ({ rp: 0, mmr: MMR_START, matches: 0, wins: 0, peak: 0, updated: 0 });
+const n = (v, max = 1e7) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));
 
 function clean(r) {
-  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
   if (!r || typeof r !== 'object') return blank();
-  return { rp: n(r.rp), matches: n(r.matches), wins: n(r.wins), peak: n(r.peak), updated: n(r.updated) };
+  const mmr = Number.isFinite(Number(r.mmr)) && r.mmr !== null && r.mmr !== '' ? n(r.mmr, 9999) : MMR_START;
+  return { rp: n(r.rp), mmr, matches: n(r.matches), wins: n(r.wins), peak: n(r.peak), updated: n(r.updated, 1e14) };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A leaderboard row as another player wrote it: untrusted, so keep only what we expect. */
+function cleanRow(id, d) {
+  d = d && typeof d === 'object' ? d : {};
+  const name = String(d.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12) || 'Player';
+  return {
+    id,
+    name,
+    color: HEX.test(String(d.color)) ? String(d.color) : '#ffd23f',
+    rp: n(d.rp),
+    mmr: Number.isFinite(Number(d.mmr)) && d.mmr !== null && d.mmr !== '' ? n(d.mmr, 9999) : MMR_START,
+    wins: n(d.wins),
+    matches: n(d.matches),
+  };
 }
 
 function readLocal() {
@@ -122,6 +167,12 @@ export class RankedStore {
   constructor() {
     this.rec = readLocal() || blank();
     this.doc = null;
+    this.db = null;
+    this.uid = null;
+    this.board = null; // this player's leaderboard row
+    this.boardSent = '';
+    this.profile = { name: 'You', color: '#ffd23f', hat: 'none' };
+    this.boardTimer = 0;
     this.where = 'browser';
     this.listeners = [];
     this.writing = Promise.resolve();
@@ -157,6 +208,9 @@ export class RankedStore {
       const snap = await withTimeout(doc.get(), 10000);
       const remote = snap.exists ? clean(snap.data()) : null;
       this.doc = doc;
+      this.db = db;
+      this.uid = id;
+      this.board = db.doc(`leaderboard/${id}`);
       this.where = 'account';
       if (remote && newer(remote, this.rec)) {
         this.rec = remote;
@@ -164,6 +218,7 @@ export class RankedStore {
       } else if (!remote || newer(this.rec, remote)) {
         this.push();
       }
+      this.pushBoard();
       this.emit();
     } catch (err) {
       console.warn('Ranked: using browser storage', err);
@@ -192,7 +247,59 @@ export class RankedStore {
     this.rec.peak = Math.max(this.rec.peak, this.rec.rp);
     writeLocal(this.rec);
     this.push();
+    this.pushBoard();
     this.emit();
+  }
+
+  /** Name, colour and hat shown on the leaderboard. */
+  setProfile(p) {
+    this.profile = { name: p.name || 'You', color: p.color, hat: p.hat };
+    clearTimeout(this.boardTimer);
+    this.boardTimer = setTimeout(() => this.pushBoard(), 1500);
+  }
+
+  myRow() {
+    const r = this.rec;
+    return { id: this.uid || 'me', name: this.profile.name, color: this.profile.color, rp: r.rp, mmr: r.mmr, wins: r.wins, matches: r.matches, me: true };
+  }
+
+  /** Publish this player's row once they've played ranked. Skipped when nothing changed. */
+  pushBoard() {
+    if (!this.board || this.rec.matches < 1) return;
+    const r = this.rec;
+    const p = this.profile;
+    const row = { name: String(p.name).slice(0, 12), color: p.color, hat: p.hat, rp: r.rp, mmr: r.mmr, wins: r.wins, matches: r.matches };
+    const key = JSON.stringify(row);
+    if (key === this.boardSent) return;
+    this.boardSent = key;
+    const doc = this.board;
+    this.writing = this.writing
+      .then(() => doc.set({ ...row, updated: Date.now() }))
+      .catch((err) => {
+        console.warn('Ranked: could not update the leaderboard', err);
+        this.boardSent = '';
+        const transient = err && (err.code === 'unavailable' || err.code === 'resource_exhausted');
+        if (!transient) this.board = null;
+      });
+  }
+
+  /** Top players by RP. Outside Claude there's no shared board, so it's just you. */
+  async fetchBoard() {
+    const me = this.myRow();
+    if (!this.db) return { rows: [me], shared: false };
+    const snap = await withTimeout(this.db.collection('leaderboard').orderBy('rp', 'desc').limit(100).get(), 10000);
+    const rows = snap.docs.filter((d) => d.exists && d.id !== this.uid).map((d) => cleanRow(d.id, d.data()));
+    rows.push(me); // your own row, always current
+    rows.sort((a, b) => b.rp - a.rp || b.mmr - a.mmr);
+    return { rows, shared: true };
+  }
+
+  /** Apply a match result to MMR. Returns the change. */
+  applyMMR(score, level) {
+    const d = mmrChange(this.rec.mmr, score, level);
+    this.rec.mmr = Math.max(0, this.rec.mmr + d);
+    this.save();
+    return d;
   }
 
   /** Add (or take away) RP, never dropping below `floor`. Returns the change actually applied. */

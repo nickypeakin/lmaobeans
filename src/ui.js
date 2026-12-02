@@ -24,6 +24,8 @@ export class UI {
     this.autoLabel = '';
     this.rpAnim = null;
     this.onMode = null;
+    this.panel = null; // open main-lobby panel
+    this.boardToken = 0;
   }
 
   show(id) {
@@ -39,6 +41,15 @@ export class UI {
   buildMenu(settings, { onChange, onPlay, onMode }) {
     this.onMode = onMode;
     this.buildRankedHow();
+    for (const b of document.querySelectorAll('.nav-btn')) {
+      b.addEventListener('click', () => this.openPanel(this.panel === b.dataset.panel ? null : b.dataset.panel));
+    }
+    for (const b of document.querySelectorAll('.panel-close')) b.addEventListener('click', () => this.openPanel(null));
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.panel) this.openPanel(null);
+    });
+    this.$('lb-refresh').addEventListener('click', () => this.loadBoard());
+    this.$('menu-mute').addEventListener('click', () => this.g.toggleMute());
     // No mouse at all (phones, tablets): say up front what the game needs.
     try {
       if (!matchMedia('(any-pointer: fine)').matches) this.toggle('kbm-note', true);
@@ -92,7 +103,7 @@ export class UI {
     this.setMuted(settings.muted);
   }
 
-  /** The Unranked / Ranked picker on the main menu. */
+  /** The Unranked / Ranked picker above the Play button. */
   renderModes(mode, rank) {
     const box = this.$('mode-cards');
     box.innerHTML = '';
@@ -119,19 +130,117 @@ export class UI {
       return el;
     };
     card('unranked', UNRANKED_ICON, 'Unranked', [line('Just for fun'), line('No RP at stake', 'mode-line dim')]);
-    const bar = document.createElement('span');
+    card('ranked', badgeSVG(rank.ti, 36), 'Ranked', [line(rank.name), line(`Entry ${fmtRP(-rank.entry)} RP`, 'mode-line dim')]);
+    this.$('play-btn').textContent = mode === 'ranked' ? 'Play Ranked' : 'Play Unranked';
+  }
+
+  /** Top-left player card: name, rank badge, RP progress and MMR. */
+  renderPlayerCard(settings, rec) {
+    const rank = rankOf(rec.rp);
+    const el = this.$('player-card');
+    el.innerHTML = '';
+    const badge = document.createElement('div');
+    badge.className = 'pc-badge';
+    badge.innerHTML = badgeSVG(rank.ti, 62);
+    const info = document.createElement('div');
+    info.className = 'pc-info';
+    const name = document.createElement('div');
+    name.className = 'pc-name';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = settings.color;
+    const nmText = document.createElement('span');
+    nmText.className = 'nm';
+    nmText.textContent = settings.name || 'You';
+    name.append(dot, nmText);
+    const rk = document.createElement('div');
+    rk.className = 'pc-rank';
+    rk.style.color = rank.tier.dark;
+    rk.textContent = rank.name;
+    const bar = document.createElement('div');
     bar.className = 'rk-bar';
     const fill = document.createElement('i');
     fill.style.width = `${Math.round(rank.progress * 100)}%`;
     fill.style.background = rank.tier.color;
     bar.appendChild(fill);
-    card('ranked', badgeSVG(rank.ti, 36), 'Ranked', [
-      line(`${rank.name} · ${rank.rp.toLocaleString('en-US')} RP`),
-      bar,
-      line(`Entry ${fmtRP(-rank.entry)} RP`, 'mode-line dim'),
-    ]);
-    const play = this.$('play-btn');
-    play.textContent = mode === 'ranked' ? 'Play Ranked' : 'Play Unranked';
+    const stats = document.createElement('div');
+    stats.className = 'pc-stats';
+    for (const [k, v] of [['RP', rank.rp], ['MMR', rec.mmr], ['Wins', rec.wins]]) {
+      const s = document.createElement('span');
+      const b = document.createElement('b');
+      b.textContent = v.toLocaleString('en-US');
+      s.append(`${k} `, b);
+      stats.appendChild(s);
+    }
+    info.append(name, rk, bar, stats);
+    el.append(badge, info);
+  }
+
+  openPanel(name) {
+    this.panel = name;
+    for (const id of ['customize', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('on', b.dataset.panel === name);
+    this.$('menu').classList.toggle('panel-open', !!name);
+    if (name === 'leaderboard') this.loadBoard();
+  }
+
+  async loadBoard() {
+    const list = this.$('lb-list');
+    const note = this.$('lb-note');
+    const token = ++this.boardToken;
+    const store = this.g.ranked;
+    note.textContent = 'Loading…';
+    let rows;
+    let shared = false;
+    let failed = false;
+    try {
+      ({ rows, shared } = await store.fetchBoard());
+    } catch (err) {
+      console.warn('Leaderboard', err);
+      rows = [store.myRow()];
+      failed = true;
+    }
+    if (token !== this.boardToken) return;
+    list.innerHTML = '';
+    rows.forEach((r, i) => {
+      const rank = rankOf(r.rp);
+      const row = document.createElement('div');
+      row.className = 'lb-row' + (r.me ? ' me' : '');
+      const pos = document.createElement('span');
+      pos.className = 'lb-pos';
+      pos.textContent = String(i + 1);
+      const player = document.createElement('span');
+      player.className = 'lb-player';
+      const badge = document.createElement('span');
+      badge.innerHTML = badgeSVG(rank.ti, 28);
+      const names = document.createElement('span');
+      names.className = 'lb-names';
+      const nm = document.createElement('b');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = r.color;
+      const tx = document.createElement('span');
+      tx.className = 'nm';
+      tx.textContent = r.me ? `${r.name} (you)` : r.name;
+      nm.append(dot, tx);
+      const sm = document.createElement('small');
+      sm.textContent = r.me && !r.matches ? 'No ranked matches yet' : `${rank.name} · ${r.wins} win${r.wins === 1 ? '' : 's'}`;
+      names.append(nm, sm);
+      player.append(badge, names);
+      const rp = document.createElement('span');
+      rp.className = 'lb-num';
+      rp.textContent = r.rp.toLocaleString('en-US');
+      const mmr = document.createElement('span');
+      mmr.className = 'lb-num dim';
+      mmr.textContent = r.mmr.toLocaleString('en-US');
+      row.append(pos, player, rp, mmr);
+      list.appendChild(row);
+    });
+    const mine = store.rec.matches > 0 ? '' : ' Play a ranked match to get on the board.';
+    if (failed) note.textContent = "Couldn't load other players right now. Try Refresh.";
+    else if (!shared) note.textContent = "Open the game in Claude to see other players' ranks." + mine;
+    else if (rows.length === 1) note.textContent = 'Nobody else has played ranked here yet. Share the game from the Share menu so friends can play, and their ranks show up here.' + mine;
+    else note.textContent = `${rows.length} players, ranked by RP.` + mine;
   }
 
   /** "How ranked works", built from the same numbers the game uses. */
@@ -195,6 +304,7 @@ export class UI {
   setMuted(m) {
     this.$('sound-btn').textContent = `Sound: ${m ? 'Off' : 'On'}`;
     this.$('mute-btn').textContent = m ? '🔇' : '🔊';
+    this.$('menu-mute').textContent = m ? '🔇' : '🔊';
   }
 
   setHud(on) {
@@ -366,6 +476,13 @@ export class UI {
     for (const l of r.lines) lines.appendChild(row(label(l), l.rp));
     lines.appendChild(row('Match total', r.total, 'total'));
     box.appendChild(lines);
+    const mm = document.createElement('div');
+    mm.className = 'rk-mmr';
+    const mb = document.createElement('b');
+    mb.className = r.mmrDelta < 0 ? 'neg' : 'pos';
+    mb.textContent = fmtRP(r.mmrDelta);
+    mm.append(`MMR ${r.mmrTo.toLocaleString('en-US')} `, mb);
+    box.appendChild(mm);
     const note = document.createElement('div');
     note.className = 'rk-note';
     note.textContent =

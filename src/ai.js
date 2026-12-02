@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, rand, pick, dampAngle, TAU } from './utils.js';
+import { clamp, lerp, rand, pick, dampAngle } from './utils.js';
 
 const _p = new THREE.Vector3();
 
@@ -363,8 +363,9 @@ export class Brain {
     }
     this.retarget -= dt;
     if (!this.goal || this.retarget <= 0 || Math.hypot(this.goal.x - c.pos.x, this.goal.z - c.pos.z) < 0.7) {
-      const a = rand(0, TAU);
-      const r = rand(3, 7.5);
+      // Mill about behind the player's banana so nobody walks in front of the camera.
+      const a = rand(Math.PI * 1.08, Math.PI * 1.92);
+      const r = rand(4.5, 7.8);
       this.goal = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
       this.retarget = rand(2, 5);
     }
