@@ -342,6 +342,10 @@ export class Brain {
     this.hopTimer -= dt;
     this.retarget -= dt;
     if (c.state === 'stun') return;
+    if (this.flopAt > 0) {
+      this.flopAt -= dt;
+      if (this.flopAt <= 0) c.jump(true);
+    }
     if (this.idle > 0) {
       this.idle -= dt;
       if (this.hopTimer <= 0) {
@@ -352,8 +356,17 @@ export class Brain {
     }
     const arrived = this.goal && Math.hypot(this.goal.x - c.pos.x, this.goal.z - c.pos.z) < 0.8;
     if (!this.goal || this.retarget <= 0 || arrived) {
-      if (arrived && Math.random() < 0.5) this.idle = rand(0.6, 2.4);
-      this.goal = L.pads && Math.random() < 0.3 ? pick(L.pads).clone() : L.randomSpot();
+      if (arrived && this.goalFlop) {
+        // Made it to the jelly: show off a bellyflop on it.
+        c.jump();
+        this.flopAt = 0.3;
+        this.idle = rand(0.8, 1.6);
+        this.hopTimer = 2;
+      } else if (arrived && Math.random() < 0.5) this.idle = rand(0.6, 2.4);
+      const r = Math.random();
+      this.goalFlop = !!L.flopSpot && r < 0.14;
+      if (this.goalFlop) this.goal = L.flopSpot.clone().add(this.dir.set(rand(-1.6, 1.6), 0, rand(-1.6, 1.6)));
+      else this.goal = L.pads && r < 0.42 ? pick(L.pads).clone() : L.randomSpot();
       this.retarget = rand(2.5, 6);
     }
     const dx = this.goal.x - c.pos.x;
@@ -368,10 +381,6 @@ export class Brain {
         // Now and then, show off a bellyflop.
         if (Math.random() < 0.25) this.flopAt = 0.32;
       }
-    }
-    if (this.flopAt > 0) {
-      this.flopAt -= dt;
-      if (this.flopAt <= 0) c.jump(true);
     }
   }
 
