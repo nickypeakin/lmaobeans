@@ -24,7 +24,7 @@ Then open http://localhost:8000. If you used `npx serve`, open the URL it prints
 
 ### Play it in the browser
 
-The game is live on GitHub Pages at **https://nickypeakin.github.io/lmaobeans/**. Pages builds it from the `claude/happy-darwin-xaypjw` branch, so every push to that branch updates the site after a minute or two.
+The game is fully static, so GitHub Pages can host it. In the repo, go to **Settings → Pages**, set **Source** to **Deploy from a branch**, pick `claude/happy-darwin-xaypjw` and the `/ (root)` folder, then press **Save**. After a minute or two the game is at **https://nickypeakin.github.io/lmaobeans/**, and every push to that branch updates it.
 
 The browser version runs solo matches, and your RP and MMR are kept in that browser. Friends, parties and the shared leaderboard need Claude's live connection, so they only work in the Claude artifact.
 
