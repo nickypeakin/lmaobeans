@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -94,9 +94,35 @@
     </div>
 
     <noscript>Wobble Rumble needs JavaScript to run.</noscript>
+    <!-- Version stamps make browsers fetch fresh scripts after an update. Bump "v" when publishing. -->
     <script type="importmap">
-      { "imports": { "three": "./vendor/three.module.min.js" } }
+      {
+        "imports": {
+          "three": "./vendor/three.module.min.js?v=r170",
+          "./src/main.js": "./src/main.js?v=4",
+          "./src/ai.js": "./src/ai.js?v=4",
+          "./src/audio.js": "./src/audio.js?v=4",
+          "./src/camera.js": "./src/camera.js?v=4",
+          "./src/character.js": "./src/character.js?v=4",
+          "./src/env.js": "./src/env.js?v=4",
+          "./src/game.js": "./src/game.js?v=4",
+          "./src/input.js": "./src/input.js?v=4",
+          "./src/materials.js": "./src/materials.js?v=4",
+          "./src/names.js": "./src/names.js?v=4",
+          "./src/particles.js": "./src/particles.js?v=4",
+          "./src/physics.js": "./src/physics.js?v=4",
+          "./src/ui.js": "./src/ui.js?v=4",
+          "./src/utils.js": "./src/utils.js?v=4",
+          "./src/levels/level.js": "./src/levels/level.js?v=4",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=4",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=4",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=4",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=4"
+        }
+      }
     </script>
-    <script type="module" src="src/main.js"></script>
+    <script type="module">
+      import './src/main.js';
+    </script>
   </body>
 </html>

@@ -86,6 +86,10 @@ src/
 3. Fill in `spawns`, `waypoints` and `checkpoints`.
 4. Add the round to `ROUNDS` in `src/game.js`.
 
+### Publishing an update
+
+`index.html` stamps every script with a version number (`?v=4`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+
 ## Debug URL options
 
 - `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
