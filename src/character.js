@@ -1,0 +1,641 @@
+import * as THREE from 'three';
+import { clamp, damp, dampAngle, wrapAngle, rand } from './utils.js';
+import { collideSphere } from './physics.js';
+import { mat } from './materials.js';
+
+export const GRAVITY = 27;
+export const JUMP_SPEED = 9.6; // apex ~1.7m
+export const CHAR_RADIUS = 0.55;
+const DIVE_SPEED = 11.5;
+
+const geoCache = new Map();
+function geo(key, make) {
+  let g = geoCache.get(key);
+  if (!g) {
+    g = make();
+    g.userData.shared = true;
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+const WHITE = new THREE.Color('#ffffff');
+
+function addHat(parent, hat, accent) {
+  const acc = mat(accent, { roughness: 0.45 });
+  switch (hat) {
+    case 'party': {
+      const cone = new THREE.Mesh(geo('cone', () => new THREE.ConeGeometry(0.2, 0.46, 18)), acc);
+      cone.position.set(0.07, 0.74, 0);
+      cone.rotation.z = -0.22;
+      cone.castShadow = true;
+      const pom = new THREE.Mesh(geo('pom', () => new THREE.SphereGeometry(0.075, 10, 8)), mat('#ffffff'));
+      pom.position.set(0, 0.25, 0);
+      cone.add(pom);
+      parent.add(cone);
+      return null;
+    }
+    case 'leaf': {
+      const stem = new THREE.Mesh(geo('stem', () => new THREE.CylinderGeometry(0.025, 0.03, 0.24, 6)), mat('#5b8c3a'));
+      stem.position.set(0, 0.62, 0);
+      const leaf = new THREE.Mesh(geo('leaf', () => new THREE.SphereGeometry(0.17, 12, 8)), mat('#6fdc5b', { roughness: 0.5 }));
+      leaf.scale.set(1, 0.25, 0.55);
+      leaf.position.set(0.14, 0.11, 0);
+      leaf.rotation.z = 0.5;
+      stem.add(leaf);
+      parent.add(stem);
+      return null;
+    }
+    case 'tophat': {
+      const g = new THREE.Group();
+      g.position.set(0, 0.55, 0);
+      g.rotation.z = 0.12;
+      const dark = mat('#26243a', { roughness: 0.4 });
+      const brim = new THREE.Mesh(geo('brim', () => new THREE.CylinderGeometry(0.34, 0.34, 0.04, 24)), dark);
+      const crown = new THREE.Mesh(geo('crownhat', () => new THREE.CylinderGeometry(0.21, 0.23, 0.36, 24)), dark);
+      crown.position.y = 0.19;
+      const band = new THREE.Mesh(geo('band', () => new THREE.CylinderGeometry(0.236, 0.236, 0.07, 24)), acc);
+      band.position.y = 0.06;
+      g.add(brim, crown, band);
+      g.traverse((o) => (o.castShadow = true));
+      parent.add(g);
+      return null;
+    }
+    case 'horns': {
+      for (const s of [-1, 1]) {
+        const h = new THREE.Mesh(geo('horn', () => new THREE.ConeGeometry(0.08, 0.27, 10)), mat('#fff1d0', { roughness: 0.5 }));
+        h.position.set(s * 0.25, 0.54, 0.04);
+        h.rotation.z = -s * 0.5;
+        parent.add(h);
+      }
+      return null;
+    }
+    case 'bow': {
+      const g = new THREE.Group();
+      g.position.set(0.24, 0.48, 0.1);
+      g.rotation.z = -0.45;
+      for (const s of [-1, 1]) {
+        const lobe = new THREE.Mesh(geo('lobe', () => new THREE.SphereGeometry(0.13, 10, 8)), acc);
+        lobe.scale.set(1.1, 0.75, 0.45);
+        lobe.position.x = s * 0.13;
+        g.add(lobe);
+      }
+      g.add(new THREE.Mesh(geo('knot', () => new THREE.SphereGeometry(0.065, 8, 6)), acc));
+      parent.add(g);
+      return null;
+    }
+    case 'propeller': {
+      const cap = new THREE.Mesh(
+        geo('cap', () => new THREE.SphereGeometry(0.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+        acc,
+      );
+      cap.position.y = 0.42;
+      cap.scale.set(1, 0.55, 1);
+      const prop = new THREE.Group();
+      prop.position.y = 0.62;
+      const stick = new THREE.Mesh(geo('pstick', () => new THREE.CylinderGeometry(0.02, 0.02, 0.12, 6)), mat('#444455'));
+      stick.position.y = -0.04;
+      prop.add(stick);
+      for (const s of [0, 1]) {
+        const blade = new THREE.Mesh(geo('blade', () => new THREE.BoxGeometry(0.42, 0.015, 0.09)), mat(s ? '#ffd23f' : '#3ec6ff'));
+        blade.rotation.y = s * Math.PI * 0.5;
+        prop.add(blade);
+      }
+      parent.add(cap, prop);
+      return prop;
+    }
+    case 'antenna': {
+      const stem = new THREE.Mesh(geo('ant', () => new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6)), mat('#444455'));
+      stem.position.set(0, 0.66, 0);
+      const ball = new THREE.Mesh(
+        geo('antball', () => new THREE.SphereGeometry(0.08, 12, 8)),
+        mat(accent, { emissive: accent, emissiveIntensity: 0.6 }),
+      );
+      ball.position.y = 0.17;
+      stem.add(ball);
+      parent.add(stem);
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Builds the round, squishy "wobbler" mesh. Origin = centre of the physics sphere. */
+export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
+  const root = new THREE.Group();
+  const tilt = new THREE.Group();
+  root.add(tilt);
+  const squash = new THREE.Group();
+  tilt.add(squash);
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 });
+  const body = new THREE.Mesh(geo('body', () => new THREE.SphereGeometry(0.58, 32, 22)), bodyMat);
+  body.scale.set(1, 0.93, 1);
+  body.castShadow = true;
+  squash.add(body);
+
+  const bellyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(WHITE, 0.6), roughness: 0.5 });
+  const belly = new THREE.Mesh(geo('belly', () => new THREE.SphereGeometry(0.4, 22, 16)), bellyMat);
+  belly.scale.set(0.95, 0.85, 0.6);
+  belly.position.set(0, -0.17, 0.33);
+  squash.add(belly);
+
+  const eyeWhite = mat('#ffffff', { roughness: 0.25 });
+  const dark = mat('#1d1b2e', { roughness: 0.3 });
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(s * 0.19, 0.13, 0.49);
+    const w = new THREE.Mesh(geo('eyeW', () => new THREE.SphereGeometry(0.14, 16, 12)), eyeWhite);
+    w.scale.set(1, 1.2, 0.75);
+    const p = new THREE.Mesh(geo('pupil', () => new THREE.SphereGeometry(0.072, 12, 10)), dark);
+    p.position.set(0, 0.0, 0.085);
+    p.scale.set(1, 1.15, 0.6);
+    const shine = new THREE.Mesh(geo('shine', () => new THREE.SphereGeometry(0.024, 8, 6)), eyeWhite);
+    shine.position.set(0.025, 0.04, 0.125);
+    eye.add(w, p, shine);
+    squash.add(eye);
+    eyes.push(eye);
+  }
+
+  const smile = new THREE.Mesh(geo('smile', () => new THREE.TorusGeometry(0.075, 0.022, 6, 14, Math.PI)), dark);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.05, 0.572);
+  squash.add(smile);
+
+  const cheekMat = mat('#ff8fb1', { roughness: 0.6 });
+  for (const s of [-1, 1]) {
+    const cheek = new THREE.Mesh(geo('cheek', () => new THREE.SphereGeometry(0.075, 10, 8)), cheekMat);
+    cheek.scale.set(1, 0.6, 0.4);
+    cheek.position.set(s * 0.33, -0.03, 0.47);
+    squash.add(cheek);
+  }
+
+  const footMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.72), roughness: 0.5 });
+  const feet = [];
+  for (const s of [-1, 1]) {
+    const f = new THREE.Mesh(geo('foot', () => new THREE.SphereGeometry(0.15, 14, 10)), footMat);
+    f.scale.set(1, 0.6, 1.35);
+    f.position.set(s * 0.22, -0.47, 0.06);
+    f.castShadow = true;
+    tilt.add(f);
+    feet.push(f);
+  }
+
+  const prop = addHat(squash, hat, accent);
+  return { root, tilt, squash, body, eyes, feet, prop };
+}
+
+function makeNameTag(name, isPlayer) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '600 34px Fredoka, "Arial Rounded MT Bold", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 7;
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(25,20,50,0.85)';
+  g.strokeText(name, 128, 34);
+  g.fillStyle = isPlayer ? '#ffe14d' : '#ffffff';
+  g.fillText(name, 128, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+  sp.scale.set(1.9, 0.475, 1);
+  sp.renderOrder = 5;
+  return sp;
+}
+
+const _n = new THREE.Vector3();
+const _cv = new THREE.Vector3();
+const _gv = new THREE.Vector3();
+const _rel = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _old = new THREE.Vector3();
+
+function moveToward2D(v, tx, tz, maxDelta) {
+  const dx = tx - v.x;
+  const dz = tz - v.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= maxDelta || d < 1e-6) {
+    v.x = tx;
+    v.z = tz;
+  } else {
+    v.x += (dx / d) * maxDelta;
+    v.z += (dz / d) * maxDelta;
+  }
+}
+
+export class Character {
+  constructor(game, participant) {
+    this.game = game;
+    this.participant = participant;
+    this.name = participant.name;
+    this.color = participant.color;
+    this.isPlayer = !!participant.isPlayer;
+    this.mesh = buildWobbler(participant.color, participant.hat, participant.accent);
+    this.root = this.mesh.root;
+    this.tag = makeNameTag(participant.name, this.isPlayer);
+    this.tag.position.y = 1.35;
+    this.root.add(this.tag);
+
+    this.pos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.radius = CHAR_RADIUS;
+    this.speed = participant.speed ?? 7.6;
+    this.facing = 0;
+    this.move = new THREE.Vector3();
+
+    this.state = 'normal';
+    this.stateTime = 0;
+    this.stun = 0;
+    this.grounded = false;
+    this.wasGrounded = false;
+    this.groundCol = null;
+    this.groundNormal = new THREE.Vector3(0, 1, 0);
+    this.groundVel = new THREE.Vector3();
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.diveBuffer = 0;
+    this.diveCooldown = 0;
+    this.knockCooldown = 0;
+    this.invuln = 0;
+    this.airTime = 0;
+
+    this.frozen = false;
+    this.active = true;
+    this.finished = false;
+    this.eliminated = false;
+    this.checkpoint = 0;
+    this.brain = null;
+
+    // animation
+    this.sq = 0;
+    this.sqV = 0;
+    this.walk = 0;
+    this.tumble = 0;
+    this.tumbleX = 1;
+    this.tumbleZ = 0;
+    this.blinkT = rand(1, 4);
+  }
+
+  place(x, y, z, facing = 0) {
+    this.pos.set(x, y, z);
+    this.vel.set(0, 0, 0);
+    this.facing = facing;
+    this.state = 'normal';
+    this.stun = 0;
+    this.groundCol = null;
+    this.grounded = false;
+    this.airTime = 0;
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = facing;
+  }
+
+  jump() {
+    this.jumpBuffer = 0.15;
+  }
+
+  dive() {
+    this.diveBuffer = 0.12;
+  }
+
+  setState(s) {
+    this.state = s;
+    this.stateTime = 0;
+  }
+
+  step(dt, world) {
+    if (!this.active) return;
+    this.stateTime += dt;
+    this.jumpBuffer -= dt;
+    this.diveBuffer -= dt;
+    this.diveCooldown -= dt;
+    this.knockCooldown -= dt;
+    this.invuln -= dt;
+    this.stun -= dt;
+    this.coyote -= dt;
+    if (this.frozen) {
+      this.jumpBuffer = 0;
+      this.diveBuffer = 0;
+    }
+
+    // Ride moving platforms.
+    this.groundVel.set(0, 0, 0);
+    if (this.groundCol && this.groundCol.moving && this.groundCol.enabled) {
+      _old.copy(this.pos);
+      this.groundCol.carry(this.pos);
+      this.groundVel.subVectors(this.pos, _old).divideScalar(dt);
+    }
+
+    const v = this.vel;
+    const mv = this.frozen || this.eliminated ? _h.set(0, 0, 0) : this.move;
+    switch (this.state) {
+      case 'normal': {
+        const accel = this.grounded ? 60 : 16;
+        moveToward2D(v, mv.x * this.speed, mv.z * this.speed, accel * dt);
+        if (mv.x * mv.x + mv.z * mv.z > 0.01) this.facing = dampAngle(this.facing, Math.atan2(mv.x, mv.z), 16, dt);
+        if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) this.doJump(mv);
+        else if (this.diveBuffer > 0 && this.diveCooldown <= 0) this.doDive(mv);
+        break;
+      }
+      case 'dive': {
+        if (this.grounded && this.stateTime > 0.1) {
+          this.setState('slide');
+          this.sqV -= 3;
+        }
+        break;
+      }
+      case 'slide': {
+        const k = Math.exp(-(this.grounded ? 6 : 0.5) * dt);
+        v.x *= k;
+        v.z *= k;
+        if (this.jumpBuffer > 0 && this.grounded && this.stateTime > 0.15) {
+          this.setState('normal');
+          this.doJump(mv);
+        } else if (this.stateTime > 0.42) this.setState('normal');
+        break;
+      }
+      case 'stun': {
+        const k = Math.exp(-(this.grounded ? 3.5 : 0.3) * dt);
+        v.x *= k;
+        v.z *= k;
+        if (this.stun <= 0 && this.grounded) {
+          this.setState('normal');
+          this.sqV -= 3;
+        }
+        break;
+      }
+    }
+
+    v.y -= GRAVITY * dt;
+    if (v.y < -34) v.y = -34;
+    const fallSpeed = -v.y;
+    this.pos.addScaledVector(v, dt);
+    this.collide(world, dt);
+    if (this.grounded) {
+      this.coyote = 0.12;
+      if (!this.wasGrounded && this.airTime > 0.12) this.onLand(fallSpeed);
+      this.airTime = 0;
+    } else {
+      this.airTime += dt;
+    }
+  }
+
+  doJump(mv) {
+    const v = this.vel;
+    v.y = JUMP_SPEED;
+    // A little forward commitment so standing jumps still cover ground.
+    const ml = Math.hypot(mv.x, mv.z);
+    if (ml > 0.1) {
+      const along = (v.x * mv.x + v.z * mv.z) / ml;
+      const want = 0.8 * this.speed * Math.min(1, ml);
+      if (along < want) {
+        v.x += (mv.x / ml) * (want - along);
+        v.z += (mv.z / ml) * (want - along);
+      }
+    }
+    this.grounded = false;
+    this.groundCol = null;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.sqV += 5;
+    this.game.sfx('jump', this);
+  }
+
+  doDive(mv) {
+    let dx = mv.x;
+    let dz = mv.z;
+    const l = Math.hypot(dx, dz);
+    if (l < 0.1) {
+      dx = Math.sin(this.facing);
+      dz = Math.cos(this.facing);
+    } else {
+      dx /= l;
+      dz /= l;
+    }
+    this.vel.x = dx * DIVE_SPEED;
+    this.vel.z = dz * DIVE_SPEED;
+    this.vel.y = this.grounded ? 4.2 : Math.max(this.vel.y, 2.2);
+    this.facing = Math.atan2(dx, dz);
+    this.setState('dive');
+    this.diveCooldown = 0.9;
+    this.diveBuffer = 0;
+    this.grounded = false;
+    this.groundCol = null;
+    this.game.sfx('dive', this);
+  }
+
+  onLand(speed) {
+    if (speed > 4) this.sqV -= Math.min(speed, 20) * 0.32;
+    if (speed > 9) {
+      this.game.particles.emit('puff', { x: this.pos.x, y: this.pos.y - 0.45, z: this.pos.z }, 6, {
+        speed: 2.2,
+        up: 0.6,
+        life: [0.3, 0.55],
+        size: [0.25, 0.4],
+        colors: ['#ffffff', '#f2eefc'],
+        gravity: 0,
+        drag: 4,
+      });
+      this.game.sfx('land', this);
+    }
+  }
+
+  knockback(n, s, up = 4.5, stunTime = 1.0) {
+    if (this.invuln > 0 || this.knockCooldown > 0 || !this.active) return;
+    _h.set(n.x, 0, n.z);
+    if (_h.lengthSq() < 1e-4) _h.set(-Math.sin(this.facing), 0, -Math.cos(this.facing));
+    _h.normalize();
+    const sp = clamp(s + 3, 5, 13);
+    this.vel.x = _h.x * sp;
+    this.vel.z = _h.z * sp;
+    this.vel.y = Math.max(this.vel.y, up);
+    this.setState('stun');
+    this.stun = stunTime;
+    this.knockCooldown = 0.35;
+    this.grounded = false;
+    this.groundCol = null;
+    const a = Math.random() * Math.PI * 2;
+    this.tumbleX = Math.cos(a);
+    this.tumbleZ = Math.sin(a);
+    this.game.onCharHit(this, sp);
+  }
+
+  bump(n, power) {
+    if (this.knockCooldown > 0) return;
+    _h.set(n.x, 0, n.z);
+    if (_h.lengthSq() < 1e-4) return;
+    _h.normalize();
+    this.vel.x = _h.x * power;
+    this.vel.z = _h.z * power;
+    this.vel.y = Math.max(this.vel.y, 3.5);
+    this.setState('stun');
+    this.stun = 0.3;
+    this.knockCooldown = 0.25;
+    const a = Math.random() * Math.PI * 2;
+    this.tumbleX = Math.cos(a);
+    this.tumbleZ = Math.sin(a);
+    this.game.sfx('boing', this);
+  }
+
+  collide(world, dt) {
+    this.wasGrounded = this.grounded;
+    this.grounded = false;
+    let gc = null;
+    let bestNy = 0.55;
+    const p = this.pos;
+    const v = this.vel;
+    const r = this.radius;
+    const cols = world.colliders;
+    for (let it = 0; it < 2; it++) {
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (!c.enabled) continue;
+        const dx = c.center.x - p.x;
+        const dy = c.center.y - p.y;
+        const dz = c.center.z - p.z;
+        const b = c.bound + r;
+        if (dx * dx + dy * dy + dz * dz > b * b) continue;
+        const depth = collideSphere(p, r, c, _n);
+        if (depth <= 0) continue;
+        p.addScaledVector(_n, depth);
+        if (_n.y > 0.55) {
+          if (c.bounce > 0) {
+            v.y = c.bounce;
+            if (this.state === 'stun' || this.state === 'slide') this.setState('normal');
+            if (it === 0) this.game.sfx('boing', this);
+            continue;
+          }
+          const vn = v.dot(_n);
+          if (vn < 0) v.addScaledVector(_n, -vn);
+          if (_n.y > bestNy) {
+            bestNy = _n.y;
+            gc = c;
+            this.groundNormal.copy(_n);
+          }
+        } else {
+          c.pointVelocity(p, dt, _cv);
+          _rel.subVectors(v, _cv);
+          const vn = _rel.dot(_n);
+          if (vn < 0) v.addScaledVector(_n, -vn);
+          if (it === 0) {
+            if (c.bumper > 0) this.bump(_n, c.bumper);
+            else if (c.knock > 0) {
+              // Closing speed relative to whatever we're standing on.
+              _gv.subVectors(_cv, this.groundVel);
+              const s = _gv.dot(_n);
+              if (s > 1.5) this.knockback(_n, s * c.knock);
+            }
+          }
+        }
+      }
+    }
+    if (gc) this.grounded = true;
+    this.groundCol = gc;
+  }
+
+  animate(dt, time) {
+    const m = this.mesh;
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.facing;
+
+    // Squash & stretch spring.
+    this.sqV += (-this.sq * 170 - this.sqV * 12) * dt;
+    this.sq = clamp(this.sq + this.sqV * dt, -0.4, 0.4);
+    const air = this.grounded ? 0 : clamp(this.vel.y * 0.018, -0.12, 0.16);
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    const walking = this.grounded && this.state === 'normal' && hs > 0.4;
+    let bob = 0;
+    if (walking) {
+      this.walk += dt * (6 + hs * 1.3);
+      bob = Math.abs(Math.sin(this.walk)) * 0.07 * Math.min(1, hs / 6);
+    }
+    const s = this.sq + air;
+    m.squash.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5);
+    m.squash.position.y = bob + Math.min(0, s) * 0.3;
+
+    const sw = walking ? Math.sin(this.walk) * 0.22 : 0;
+    m.feet[0].position.z = 0.06 + sw;
+    m.feet[1].position.z = 0.06 - sw;
+    m.feet[0].position.y = -0.47 + (walking ? Math.max(0, Math.cos(this.walk)) * 0.06 : 0);
+    m.feet[1].position.y = -0.47 + (walking ? Math.max(0, -Math.cos(this.walk)) * 0.06 : 0);
+
+    if (this.state === 'stun') {
+      this.tumble += dt * (this.grounded ? 7 : 13);
+      m.tilt.rotation.x = this.tumble * this.tumbleX;
+      m.tilt.rotation.z = this.tumble * this.tumbleZ;
+    } else {
+      this.tumble = 0;
+      let target = 0;
+      if (this.state === 'dive' || this.state === 'slide') target = 1.35;
+      else target = clamp(hs * 0.025, 0, 0.18);
+      m.tilt.rotation.x = damp(wrapAngle(m.tilt.rotation.x), target, 12, dt);
+      m.tilt.rotation.z = damp(wrapAngle(m.tilt.rotation.z), 0, 12, dt);
+    }
+
+    this.blinkT -= dt;
+    const blink = this.blinkT < 0.12 ? 0.12 : 1;
+    if (this.blinkT < 0) this.blinkT = rand(2, 5);
+    m.eyes[0].scale.y = blink;
+    m.eyes[1].scale.y = blink;
+
+    if (m.prop) m.prop.rotation.y += dt * (this.grounded ? 6 : 26);
+
+    if (this.active) this.root.visible = this.invuln > 0 ? Math.floor(time * 16) % 2 === 0 : true;
+  }
+}
+
+const _d = new THREE.Vector3();
+const _nn = new THREE.Vector3();
+
+/** Simple sphere-sphere pushing between characters, with dive tackles and head-stomping. */
+export function collideCharacters(chars) {
+  const n = chars.length;
+  for (let i = 0; i < n; i++) {
+    const a = chars[i];
+    if (!a.active || a.invuln > 0 || a.eliminated) continue;
+    for (let j = i + 1; j < n; j++) {
+      const b = chars[j];
+      if (!b.active || b.invuln > 0 || b.eliminated) continue;
+      _d.subVectors(b.pos, a.pos);
+      const R = a.radius + b.radius;
+      const d2 = _d.lengthSq();
+      if (d2 >= R * R) continue;
+      let d = Math.sqrt(d2);
+      if (d < 1e-5) {
+        _d.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+        d = _d.length();
+      }
+      _d.divideScalar(d);
+      const overlap = R - d;
+      if (_d.y > 0.65) {
+        b.pos.addScaledVector(_d, overlap);
+        if (b.vel.y < a.vel.y) b.vel.y = a.vel.y;
+        b.grounded = true;
+        b.groundCol = null;
+        b.coyote = 0.1;
+      } else if (_d.y < -0.65) {
+        a.pos.addScaledVector(_d, -overlap);
+        if (a.vel.y < b.vel.y) a.vel.y = b.vel.y;
+        a.grounded = true;
+        a.groundCol = null;
+        a.coyote = 0.1;
+      } else {
+        a.pos.addScaledVector(_d, -overlap * 0.5);
+        b.pos.addScaledVector(_d, overlap * 0.5);
+        const vrel = (b.vel.x - a.vel.x) * _d.x + (b.vel.y - a.vel.y) * _d.y + (b.vel.z - a.vel.z) * _d.z;
+        if (vrel < 0) {
+          const jimp = -vrel * 0.6;
+          a.vel.addScaledVector(_d, -jimp);
+          b.vel.addScaledVector(_d, jimp);
+        }
+        if (a.state === 'dive' && b.state !== 'stun') b.knockback(_d, 2.5, 3.5, 0.6);
+        else if (b.state === 'dive' && a.state !== 'stun') a.knockback(_nn.copy(_d).negate(), 2.5, 3.5, 0.6);
+      }
+    }
+  }
+}

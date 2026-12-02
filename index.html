@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#2f9bff" />
+    <title>Wobble Rumble</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud" class="hidden">
+      <div id="topbar">
+        <div id="round-label"></div>
+        <div id="status"></div>
+        <div id="timer"></div>
+      </div>
+      <div id="corner-buttons">
+        <button id="mute-btn" class="icon-btn" aria-label="Toggle sound">🔊</button>
+        <button id="pause-btn" class="icon-btn" aria-label="Pause">❚❚</button>
+      </div>
+      <div id="feed"></div>
+      <div id="big" class="hide"></div>
+      <div id="sub"></div>
+      <div id="spectate" class="hidden"></div>
+      <div id="hint">
+        <span><kbd>WASD</kbd> move</span>
+        <span><kbd>Space</kbd> jump</span>
+        <span><kbd>Shift</kbd>/<kbd>Click</kbd> dive</span>
+        <span><kbd>Mouse</kbd> look (click to lock)</span>
+        <span><kbd>Q</kbd><kbd>E</kbd> turn camera</span>
+      </div>
+    </div>
+
+    <div id="menu" class="screen">
+      <div class="menu-panel">
+        <h1 class="logo"><span class="w1">Wobble</span><span class="w2">Rumble</span></h1>
+        <p class="tagline">24 wobblers · 3 rounds · 1 Golden Star</p>
+        <label class="field">
+          <span class="field-label">Your name</span>
+          <input id="name-input" maxlength="12" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="field-label">Colour</div>
+        <div id="color-swatches" class="swatches"></div>
+        <div class="field-label">Hat</div>
+        <div id="hat-buttons" class="chips"></div>
+        <button id="play-btn" class="btn primary big">Play!</button>
+        <details class="how">
+          <summary>How to play</summary>
+          <ul>
+            <li><b>Round 1 · Wobble Run</b>: race to the finish. Only the fastest qualify.</li>
+            <li><b>Round 2 · Meteor Mayhem</b>: stay on the crumbling island while meteors rain down.</li>
+            <li><b>Final · Summit Star</b>: first to grab the Golden Star wins it all.</li>
+          </ul>
+          <p>
+            <kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> or <kbd>Click</kbd> dive · mouse to look ·
+            <kbd>Esc</kbd> pause · <kbd>M</kbd> mute. Gamepads and touch screens work too.
+          </p>
+        </details>
+      </div>
+    </div>
+
+    <div id="intro" class="screen hidden">
+      <div class="intro-card">
+        <div id="intro-round"></div>
+        <h2 id="intro-name"></h2>
+        <p id="intro-desc"></p>
+        <div id="intro-goal"></div>
+      </div>
+      <div class="skip-hint">Click or press Space to skip</div>
+    </div>
+
+    <div id="results" class="screen hidden">
+      <div class="panel">
+        <h2 id="res-title"></h2>
+        <p id="res-sub"></p>
+        <div id="res-list"></div>
+        <div id="res-buttons"></div>
+      </div>
+    </div>
+
+    <div id="pause" class="screen hidden">
+      <div class="panel small">
+        <h2>Paused</h2>
+        <button id="resume-btn" class="btn primary">Resume</button>
+        <button id="sound-btn" class="btn">Sound: On</button>
+        <button id="quit-btn" class="btn">Quit to menu</button>
+      </div>
+    </div>
+
+    <div id="touch" class="hidden">
+      <div id="stick"><div id="knob"></div></div>
+      <button id="t-dive" class="tbtn">DIVE</button>
+      <button id="t-jump" class="tbtn">JUMP</button>
+    </div>
+
+    <noscript>Wobble Rumble needs JavaScript to run.</noscript>
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
