@@ -62,7 +62,7 @@ export function guardView(canvas) {
     canvas.removeAttribute('style');
     root.append(style, canvas);
     state.host = host;
-    console.info('Wobble Rumble: something kept hiding the 3D view, so it now sits in its own shadow root.');
+    console.info('LMAObeans: something kept hiding the 3D view, so it now sits in its own shadow root.');
   };
 
   const check = () => {

@@ -1,4 +1,4 @@
-// Serves Wobble Rumble on a local port: `npm start`.
+// Serves LMAObeans on a local port: `npm start`.
 // No dependencies, just Node's built-in modules, so `npm install` has nothing to download.
 //
 // Options (as environment variables or flags):
@@ -98,7 +98,7 @@ server.on('error', (err) => {
 });
 server.on('listening', () => {
   const url = `http://localhost:${port}/`;
-  console.log(`\n  🍌 Wobble Rumble is running at ${url}\n`);
+  console.log(`\n  🍌 LMAObeans is running at ${url}\n`);
   if (host === '0.0.0.0' || host === '::') console.log('  Other devices on your network can join using this computer\'s address and the same port.\n');
   console.log('  Press Ctrl+C to stop.\n');
   if (openBrowser) open(url);

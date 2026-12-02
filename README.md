@@ -1,4 +1,4 @@
-# Wobble Rumble
+# LMAObeans
 
 A 3D party-royale obstacle game that runs in the browser. You and 23 bots, all of you bananas with arms and legs, race, survive and scramble through three rounds. Only one banana takes the crown.
 
@@ -185,7 +185,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=11`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=12`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

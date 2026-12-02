@@ -25,10 +25,10 @@ try {
   console.error(err);
   if (/webgl/i.test(err.message)) {
     showFatal(
-      "Wobble Rumble needs 3D graphics (WebGL 2), and this browser couldn't turn them on" +
+      "LMAObeans needs 3D graphics (WebGL 2), and this browser couldn't turn them on" +
         (glReason ? ` (${glReason})` : '') +
         '. In Chrome or Edge, open Settings → System, switch on "Use graphics acceleration when available", and restart the browser. ' +
         'On a school or work device, whoever manages it may have switched 3D graphics off.'
     );
-  } else showFatal('Wobble Rumble could not start. (' + err.message + ')');
+  } else showFatal('LMAObeans could not start. (' + err.message + ')');
 }

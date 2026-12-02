@@ -33,6 +33,7 @@ const PARTY_SPOTS = [
   [2.3, -0.4],
   [-4.1, -1.3],
 ];
+// The game's old name lives on in its save keys, so nobody loses their settings or RP.
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {

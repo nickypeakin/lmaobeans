@@ -499,7 +499,7 @@ export class UI {
     body.innerHTML = '';
     if (!net.ready) {
       body.appendChild(
-        el('p', 'fr-note', 'Friends and parties work when Wobble Rumble is open in Claude. Open it there and share it from the Share menu, so your friends can play too.'),
+        el('p', 'fr-note', 'Friends and parties work when LMAObeans is open in Claude. Open it there and share it from the Share menu, so your friends can play too.'),
       );
       return;
     }

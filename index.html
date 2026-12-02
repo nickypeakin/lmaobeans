@@ -4,11 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="theme-color" content="#2f9bff" />
-    <title>Wobble Rumble</title>
+    <title>LMAObeans</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -50,12 +50,12 @@
       </nav>
 
       <div class="menu-brand">
-        <h1 class="logo"><span class="w1">Wobble</span><span class="w2">Rumble</span></h1>
+        <h1 class="logo"><span class="w1">LMAO</span><span class="w2">beans</span></h1>
         <p class="tagline">24 bananas · 3 rounds · Ranked up to Master</p>
       </div>
 
       <div class="play-box">
-        <p id="kbm-note" class="kbm-note hidden">Wobble Rumble is played with a keyboard and mouse.</p>
+        <p id="kbm-note" class="kbm-note hidden">LMAObeans is played with a keyboard and mouse.</p>
         <div id="party-strip" class="party-strip hidden" aria-label="Your party"></div>
         <div id="mode-cards" class="modes" role="radiogroup" aria-label="Game mode"></div>
         <button id="play-btn" class="btn primary big">Play</button>
@@ -139,7 +139,7 @@
       </div>
     </div>
 
-    <noscript>Wobble Rumble needs JavaScript to run.</noscript>
+    <noscript>LMAObeans needs JavaScript to run.</noscript>
     <script>
       // If the game's code can't run (an old browser, or something blocking its files),
       // say why on screen instead of leaving a bare menu. Plain old JavaScript on purpose.
@@ -205,7 +205,7 @@
             'position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#2a1f4d;color:#fff;font:600 18px/1.45 Fredoka,system-ui,sans-serif';
           var h = document.createElement('div');
           h.style.cssText = 'font-size:26px;font-weight:700';
-          h.textContent = "Wobble Rumble couldn't start";
+          h.textContent = "LMAObeans couldn't start";
           box.appendChild(h);
           for (var i = 0; i < lines.length; i++) {
             var p = document.createElement('div');
@@ -259,31 +259,31 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=11",
-          "./src/ai.js": "./src/ai.js?v=11",
-          "./src/audio.js": "./src/audio.js?v=11",
-          "./src/camera.js": "./src/camera.js?v=11",
-          "./src/character.js": "./src/character.js?v=11",
-          "./src/env.js": "./src/env.js?v=11",
-          "./src/game.js": "./src/game.js?v=11",
-          "./src/health.js": "./src/health.js?v=11",
-          "./src/input.js": "./src/input.js?v=11",
-          "./src/materials.js": "./src/materials.js?v=11",
-          "./src/names.js": "./src/names.js?v=11",
-          "./src/net.js": "./src/net.js?v=11",
-          "./src/netmatch.js": "./src/netmatch.js?v=11",
-          "./src/particles.js": "./src/particles.js?v=11",
-          "./src/physics.js": "./src/physics.js?v=11",
-          "./src/ranked.js": "./src/ranked.js?v=11",
-          "./src/ui.js": "./src/ui.js?v=11",
-          "./src/utils.js": "./src/utils.js?v=11",
-          "./src/viewguard.js": "./src/viewguard.js?v=11",
-          "./src/levels/level.js": "./src/levels/level.js?v=11",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=11",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=11",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=11",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=11",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=11"
+          "./src/main.js": "./src/main.js?v=12",
+          "./src/ai.js": "./src/ai.js?v=12",
+          "./src/audio.js": "./src/audio.js?v=12",
+          "./src/camera.js": "./src/camera.js?v=12",
+          "./src/character.js": "./src/character.js?v=12",
+          "./src/env.js": "./src/env.js?v=12",
+          "./src/game.js": "./src/game.js?v=12",
+          "./src/health.js": "./src/health.js?v=12",
+          "./src/input.js": "./src/input.js?v=12",
+          "./src/materials.js": "./src/materials.js?v=12",
+          "./src/names.js": "./src/names.js?v=12",
+          "./src/net.js": "./src/net.js?v=12",
+          "./src/netmatch.js": "./src/netmatch.js?v=12",
+          "./src/particles.js": "./src/particles.js?v=12",
+          "./src/physics.js": "./src/physics.js?v=12",
+          "./src/ranked.js": "./src/ranked.js?v=12",
+          "./src/ui.js": "./src/ui.js?v=12",
+          "./src/utils.js": "./src/utils.js?v=12",
+          "./src/viewguard.js": "./src/viewguard.js?v=12",
+          "./src/levels/level.js": "./src/levels/level.js?v=12",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=12",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=12",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=12",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=12",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=12"
         }
       }
     </script>

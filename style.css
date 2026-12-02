@@ -1314,7 +1314,7 @@ kbd {
   .logo {
     font-size: 2.4rem;
     flex-direction: row;
-    gap: 0.25em;
+    gap: 0;
   }
 
   .logo .w2 {
