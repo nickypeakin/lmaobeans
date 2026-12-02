@@ -398,6 +398,9 @@ export class Character {
     this.groundVel = new THREE.Vector3();
     this.coyote = 0;
     this.jumpBuffer = 0;
+    this.flopBuffer = 0; // a jump press in mid-air: bellyflop
+    this.flopUsed = false;
+    this.getUp = false;
     this.diveBuffer = 0;
     this.diveCooldown = 0;
     this.knockCooldown = 0;
@@ -434,8 +437,10 @@ export class Character {
     this.root.rotation.y = facing;
   }
 
-  jump() {
+  /** Press jump. `canFlop`: a press in mid-air bellyflops (the player, and lobby bots for fun). */
+  jump(canFlop = false) {
     this.jumpBuffer = 0.15;
+    if (canFlop && !this.grounded) this.flopBuffer = 0.15;
   }
 
   dive() {
@@ -451,6 +456,7 @@ export class Character {
     if (!this.active) return;
     this.stateTime += dt;
     this.jumpBuffer -= dt;
+    this.flopBuffer -= dt;
     this.diveBuffer -= dt;
     this.diveCooldown -= dt;
     this.knockCooldown -= dt;
@@ -459,6 +465,7 @@ export class Character {
     this.coyote -= dt;
     if (this.frozen) {
       this.jumpBuffer = 0;
+      this.flopBuffer = 0;
       this.diveBuffer = 0;
     }
 
@@ -478,7 +485,38 @@ export class Character {
         moveToward2D(v, mv.x * this.speed, mv.z * this.speed, accel * dt);
         if (mv.x * mv.x + mv.z * mv.z > 0.01) this.facing = dampAngle(this.facing, Math.atan2(mv.x, mv.z), 16, dt);
         if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) this.doJump(mv);
+        else if (this.flopBuffer > 0 && !this.grounded && !this.flopUsed && this.airTime > 0.1 && v.y > -7) this.doFlop(mv);
         else if (this.diveBuffer > 0 && this.diveCooldown <= 0) this.doDive(mv);
+        break;
+      }
+      case 'flop': {
+        // Belly first, arms and legs out, until we hit something.
+        const k = Math.exp(-0.4 * dt);
+        v.x *= k;
+        v.z *= k;
+        if (this.grounded && this.stateTime > 0.05) {
+          this.setState('splat');
+          this.sqV -= 9;
+          v.x *= 0.35;
+          v.z *= 0.35;
+          this.game.onSplat(this);
+        }
+        break;
+      }
+      case 'splat': {
+        // Flat on the floor for a moment; jump to get up early.
+        const k = Math.exp(-(this.grounded ? 9 : 0.5) * dt);
+        v.x *= k;
+        v.z *= k;
+        if (this.jumpBuffer > 0) this.getUp = true; // an early press still counts
+        if (this.getUp && this.grounded && this.stateTime > 0.3) {
+          this.getUp = false;
+          this.setState('normal');
+          this.doJump(mv);
+        } else if (this.stateTime > 0.65) {
+          this.getUp = false;
+          this.setState('normal');
+        }
         break;
       }
       case 'dive': {
@@ -517,6 +555,7 @@ export class Character {
     this.collide(world, dt);
     if (this.grounded) {
       this.coyote = 0.12;
+      this.flopUsed = false;
       if (!this.wasGrounded && this.airTime > 0.12) this.onLand(fallSpeed);
       this.airTime = 0;
     } else {
@@ -543,6 +582,32 @@ export class Character {
     this.jumpBuffer = 0;
     this.sqV += 5;
     this.game.sfx('jump', this);
+  }
+
+  /** Bellyflop: a little hop, then down belly-first. The splat bumps anyone right next to you. */
+  doFlop(mv) {
+    const v = this.vel;
+    let dx = mv.x;
+    let dz = mv.z;
+    const l = Math.hypot(dx, dz);
+    if (l < 0.1) {
+      dx = Math.sin(this.facing);
+      dz = Math.cos(this.facing);
+    } else {
+      dx /= l;
+      dz /= l;
+    }
+    const hs = Math.max(4.5, Math.min(8, Math.hypot(v.x, v.z)));
+    v.x = dx * hs;
+    v.z = dz * hs;
+    v.y = Math.max(v.y, 3.2);
+    this.facing = Math.atan2(dx, dz);
+    this.setState('flop');
+    this.flopUsed = true;
+    this.flopBuffer = 0;
+    this.jumpBuffer = 0;
+    this.sqV += 4;
+    this.game.sfx('flop', this);
   }
 
   doDive(mv) {
@@ -635,7 +700,7 @@ export class Character {
         if (_n.y > 0.55) {
           if (c.bounce > 0) {
             v.y = c.bounce;
-            if (this.state === 'stun' || this.state === 'slide') this.setState('normal');
+            if (this.state === 'stun' || this.state === 'slide' || this.state === 'flop' || this.state === 'splat') this.setState('normal');
             if (it === 0) this.game.sfx('boing', this);
             continue;
           }
@@ -710,6 +775,14 @@ export class Character {
       aL = aR = -2.85;
       lL = 0.25;
       lR = 0.45;
+    } else if (st === 'flop' || st === 'splat') {
+      // Starfish: arms out wide, legs apart.
+      const flap = st === 'flop' ? Math.sin(time * 26) * 0.25 : 0;
+      aS = 1.5 + flap;
+      aL = aR = -0.35;
+      lL = 0.7;
+      lR = -0.7;
+      rate = st === 'flop' ? 24 : 12;
     } else if (!this.grounded) {
       aS = 2.2;
       aL = aR = -0.25;
@@ -746,6 +819,8 @@ export class Character {
       this.tumble = 0;
       let target = 0;
       if (this.state === 'dive' || this.state === 'slide') target = 1.35;
+      else if (this.state === 'flop') target = 1.45;
+      else if (this.state === 'splat') target = 1.6;
       else target = clamp(hs * 0.025, 0, 0.18);
       m.tilt.rotation.x = damp(wrapAngle(m.tilt.rotation.x), target, 12, dt);
       m.tilt.rotation.z = damp(wrapAngle(m.tilt.rotation.z), 0, 12, dt);

@@ -21,6 +21,7 @@ export class Level {
     this.timeLimit = 150;
     this.type = 'race';
     this.introPath = null;
+    this.camBlockers = []; // boxes the follow camera looks past (signs over the course)
     this.lighting = { sky: '#ffffff', ground: '#b9a6ff', hemi: 1.25, sun: '#fff3dd', sunI: 2.6 };
   }
 
@@ -121,6 +122,8 @@ export class Level {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.6, 0.6), plain);
     beam.position.set(x, baseY + h - 0.3, z);
     this.group.add(beam);
+    // The sign and beam hang at about camera height: keep the camera from hiding behind them.
+    this.camBlockers.push(new THREE.Box3(new THREE.Vector3(x - width / 2, baseY + h - 2.85, z - 0.3), new THREE.Vector3(x + width / 2, baseY + h, z + 0.3)));
   }
 
   /**

@@ -946,7 +946,7 @@ export class Game {
     pc.move.set(sy * mv.y - cy * mv.x, 0, cy * mv.y + sy * mv.x);
     const l = pc.move.length();
     if (l > 1) pc.move.divideScalar(l);
-    if (this.input.jumpPressed()) pc.jump();
+    if (this.input.jumpPressed()) pc.jump(true); // again in mid-air: bellyflop
     if (this.input.divePressed()) pc.dive();
   }
 
@@ -1651,7 +1651,7 @@ export class Game {
   updateFollowCamera(dt) {
     const f = this.focusTarget();
     if (!f) return;
-    this.cam.update(dt, f.pos, this.input, this.level ? this.level.world : null);
+    this.cam.update(dt, f.pos, this.input, this.level ? this.level.world : null, this.level ? this.level.camBlockers : null);
     this.shadowFocus.copy(f.pos);
   }
 
@@ -1722,7 +1722,7 @@ export class Game {
     if (!this.sound.ctx) return;
     let v = 1;
     if (!c.isPlayer || this.state === 'menu') {
-      if (name === 'jump' || name === 'dive') return;
+      if (name === 'jump' || name === 'dive' || name === 'flop') return;
       v = clamp(1 - this.distToFocus(c.pos) / 22, 0, 1) * 0.6;
       if (v < 0.05) return;
     }
@@ -1731,6 +1731,26 @@ export class Game {
     else if (name === 'land') this.sound.land(v);
     else if (name === 'boing') this.sound.boing(v);
     else if (name === 'pop') this.sound.pop(v);
+    else if (name === 'flop') this.sound.flop(v);
+    else if (name === 'splat') this.sound.splat(v);
+  }
+
+  /** A bellyflop hit the floor: a thud, and anyone right beside it gets bumped. */
+  onSplat(c) {
+    this.sfx('splat', c);
+    if (this.state !== 'menu' && c === this.focusTarget()) this.cam.shake = Math.max(this.cam.shake, 0.35);
+    if (this.level && this.level.onSplat) this.level.onSplat(c);
+    if (c.puppet || this.state === 'menu') return; // another player's game does their bumping
+    for (const o of this.chars) {
+      if (o === c || !o.active || o.eliminated || o.invuln > 0 || o.finished) continue;
+      const dx = o.pos.x - c.pos.x;
+      const dz = o.pos.z - c.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 2.1 || Math.abs(o.pos.y - c.pos.y) > 1.3) continue;
+      const n = d > 0.01 ? { x: dx / d, y: 0, z: dz / d } : { x: 1, y: 0, z: 0 };
+      if (o.puppet) this.netHit(o, n, 1.5, 3.2, 0.4);
+      else o.knockback(n, 1.5, 3.2, 0.4);
+    }
   }
 
   onCharHit(c, strength) {

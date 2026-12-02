@@ -363,7 +363,15 @@ export class Brain {
     if (this.hopTimer <= 0) {
       this.hopTimer = rand(2, 6);
       if (Math.random() < 0.2) c.dive();
-      else c.jump();
+      else {
+        c.jump();
+        // Now and then, show off a bellyflop.
+        if (Math.random() < 0.25) this.flopAt = 0.32;
+      }
+    }
+    if (this.flopAt > 0) {
+      this.flopAt -= dt;
+      if (this.flopAt <= 0) c.jump(true);
     }
   }
 

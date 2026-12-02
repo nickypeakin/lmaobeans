@@ -109,6 +109,13 @@ export class Sound {
     const f = hi ? 1046 : 523;
     this.tone(f, f, hi ? 0.55 : 0.2, { type: 'square', vol: 0.09 });
   }
+  flop(v = 1) {
+    this.tone(520, 260, 0.22, { type: 'triangle', vol: 0.12 * v });
+  }
+  splat(v = 1) {
+    this.noise(0.2, { vol: 0.4 * v, f0: 1400, f1: 180, type: 'lowpass', q: 0.9 });
+    this.tone(150, 55, 0.22, { type: 'sine', vol: 0.32 * v });
+  }
   checkpoint() {
     this.tone(784, 784, 0.12, { type: 'triangle', vol: 0.14 });
     this.tone(1175, 1175, 0.22, { type: 'triangle', vol: 0.14, delay: 0.08 });

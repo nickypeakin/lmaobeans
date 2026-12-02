@@ -13,10 +13,14 @@ const SEND_EVERY = 1 / 12; // seconds between state updates
 const DELAY = 110; // ms: puppets are shown slightly in the past so they move smoothly
 const r = Math.round;
 
+// Bellyflops travel as a dive (flop) or slide (splat) plus a flag, so the low bits stay the same.
+const FLOP = 64;
+const WIRE = { flop: 1, splat: 2 };
+
 /** A character as 8 small integers. */
 export function packChar(c) {
-  const code =
-    Math.max(0, STATES.indexOf(c.state)) | (c.grounded ? 4 : 0) | (c.finished ? 8 : 0) | (c.eliminated ? 16 : 0) | (c.active ? 32 : 0);
+  const st = c.state in WIRE ? WIRE[c.state] | FLOP : Math.max(0, STATES.indexOf(c.state));
+  const code = st | (c.grounded ? 4 : 0) | (c.finished ? 8 : 0) | (c.eliminated ? 16 : 0) | (c.active ? 32 : 0);
   return [r(c.pos.x * 20), r(c.pos.y * 20), r(c.pos.z * 20), r(wrapAngle(c.facing) * 50), r(c.vel.x * 5), r(c.vel.y * 5), r(c.vel.z * 5), code];
 }
 
@@ -69,8 +73,11 @@ export function applyPuppet(c, now) {
   c.vel.set(lerp(a.vx, b.vx, k), lerp(a.vy, b.vy, k), lerp(a.vz, b.vz, k));
   c.facing = a.f + wrapAngle(b.f - a.f) * k;
   const code = b.code;
-  const st = STATES[code & 3] || 'normal';
-  if (st !== c.state) c.setState(st);
+  const st = code & FLOP ? ((code & 3) === 1 ? 'flop' : 'splat') : STATES[code & 3] || 'normal';
+  if (st !== c.state) {
+    c.setState(st);
+    if (st === 'splat' && c.game) c.game.onSplat(c);
+  }
   c.grounded = !!(code & 4);
   if (!(code & 32) && c.active && c.eliminated) {
     c.active = false;

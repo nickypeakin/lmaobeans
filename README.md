@@ -58,6 +58,7 @@ Play with a keyboard and mouse, a game controller or a touchscreen. The hints on
 | Look | Mouse (click to lock the pointer, or hold and drag) | Right stick | Drag on the right side |
 | Turn the camera | Q / E | LB / RB | |
 | Jump | Space | A | **Jump** button |
+| Bellyflop | Space again in the air | A again in the air | **Jump** again in the air |
 | Dive / tackle | Shift or left click | B, X or right trigger | **Dive** button |
 | Start the lobby now | Enter | Y | **Start now** button |
 | Skip a round's intro | Space or click | A | Tap |
@@ -69,6 +70,8 @@ With a controller, **A** also presses **Play** on the menu, **Resume** when paus
 
 Tips:
 - Dive while you're in the air to stretch a jump.
+- Press jump twice to bellyflop: you belly-smack the floor with a thwack and bump nearby peanuts aside. Press jump again to get up quicker.
+- The camera swings over (or under) signs above the course so they don't block your view.
 - Diving into another peanut knocks them over.
 - You can stand on other players' heads.
 
@@ -88,7 +91,7 @@ Your best on each map is saved in your browser, and it counts in every mode: sho
 
 Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
 - **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
-- **Customise**: change your name, colour and hat. Your peanut updates as you go.
+- **Customize**: change your name, colour and hat. Your peanut updates as you go.
 - **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
@@ -253,7 +256,7 @@ src/
 - `?round=2` starts the show at round 2 (or 3), so you can try a map without playing the rounds before it. Ignored in party matches.
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
-- `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customise keeps it on.
+- `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customize keeps it on.
 - `?online` turns on website online play (the public relay) on a local copy.
 - `?relay=ws://127.0.0.1:8883` uses an MQTT broker on this computer instead of the public one, for testing (only `localhost` or `127.0.0.1` addresses are accepted).
 - `?party=<code>` joins that party once connected. Party links use this.
