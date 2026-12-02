@@ -8,9 +8,10 @@ export const NAMES = [
   'Meatball', 'Tater', 'Wonton', 'Zorp', 'Blimp', 'Toast', 'Bean Dip', 'Rolo', 'Pom Pom',
 ];
 
+// The first colour is a classic peanut-shell tan, the default for new players.
 export const COLORS = [
-  '#ff5fa2', '#ffd23f', '#3ec6ff', '#7b5cff', '#4be3a1', '#ff8a3d', '#ff4f5e', '#9b8cff',
-  '#2fd3c9', '#ffb3d9', '#a3e635', '#f472b6', '#60a5fa', '#fb923c', '#c084fc', '#34d399',
+  '#d9a668', '#ff5fa2', '#ffd23f', '#3ec6ff', '#7b5cff', '#4be3a1', '#ff8a3d', '#ff4f5e', '#9b8cff',
+  '#2fd3c9', '#ffb3d9', '#a3e635', '#f472b6', '#60a5fa', '#c084fc', '#34d399',
 ];
 
 export const HATS = ['none', 'party', 'propeller', 'tophat', 'leaf', 'horns', 'bow', 'antenna'];

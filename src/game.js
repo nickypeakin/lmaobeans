@@ -18,18 +18,18 @@ import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
 import { MeteorMayhem } from './levels/meteorMayhem.js';
 import { SummitStar } from './levels/summitStar.js';
-import { BananaSplit } from './levels/bananaSplit.js';
+import { SundaeSplit } from './levels/sundaeSplit.js';
 import { PuckPanic } from './levels/puckPanic.js';
 import { CloudClimb } from './levels/cloudClimb.js';
 import { clamp, rand, pick, shuffle, formatTime, TAU, makeRng } from './utils.js';
 
 // Each round picks one of its maps per tournament (from the shared seed in party matches).
 const ROUNDS = [
-  { kind: 'race', maps: [WobbleRun, BananaSplit], quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
+  { kind: 'race', maps: [WobbleRun, SundaeSplit], quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
   { kind: 'survival', maps: [MeteorMayhem, PuckPanic], quota: (n) => Math.max(1, Math.ceil(n / 2)), goal: (q) => `Survive! The round ends when ${q} remain` },
   { kind: 'final', maps: [SummitStar, CloudClimb], quota: () => 1, goal: () => 'First to grab the Golden Star wins' },
 ];
-/** "Banana Split" -> "banana-split", for ?map= */
+/** "Sundae Split" -> "sundae-split", for ?map= */
 export const mapId = (M) => M.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 const TOTAL_PLAYERS = 24;
@@ -37,7 +37,7 @@ const TOTAL_PLAYERS = 24;
 const PRACTICE_FIELD = { race: 24, survival: 16, final: 8 };
 const PRACTICE_LABELS = { race: 'Round 1 · Race', survival: 'Round 2 · Survival', final: 'Final' };
 const PHASES = { intro: 0, countdown: 1, play: 2, roundEnd: 3, results: 4, over: 4 };
-// Where your party's bananas stand on the main menu stage, next to yours.
+// Where your party's peanuts stand on the main menu stage, next to yours.
 const PARTY_SPOTS = [
   [-2.3, -0.4],
   [2.3, -0.4],
@@ -47,7 +47,7 @@ const PARTY_SPOTS = [
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {
-  const def = { name: 'You', color: '#ffd23f', hat: 'party', muted: false, mode: 'ranked' };
+  const def = { name: 'You', color: '#d9a668', hat: 'party', muted: false, mode: 'ranked' };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
@@ -279,14 +279,14 @@ export class Game {
     return this.charIdx.get(idx) || null;
   }
 
-  /** Is this participant's banana run by someone else's game? */
+  /** Is this participant's peanut run by someone else's game? */
   isPuppet(p) {
     const s = this.sync;
     if (!s) return false;
     return s.host ? !!(p.remote && !p.left) : !p.isPlayer;
   }
 
-  /** A party member's banana, as seen in this game. */
+  /** A party member's peanut, as seen in this game. */
   remoteParticipant(m, idx) {
     return {
       name: m.name,
@@ -345,7 +345,7 @@ export class Game {
     this.preview.brain = new Brain(this.preview, this.level, 'preview');
     makeBots(7).forEach((p, i) => {
       const c = this.makeChar(p);
-      const a = Math.PI * (1.1 + (0.8 * i) / 6); // behind your banana, away from the camera
+      const a = Math.PI * (1.1 + (0.8 * i) / 6); // behind your peanut, away from the camera
       c.place(Math.cos(a) * 5.5, 0.6, Math.sin(a) * 5.5, rand(0, TAU));
       c.brain = new Brain(c, this.level, 'menu');
     });
@@ -355,7 +355,7 @@ export class Game {
     this.netDirty = true;
   }
 
-  /** Your party's bananas stand next to yours on the menu stage. */
+  /** Your party's peanuts stand next to yours on the menu stage. */
   syncMenuParty() {
     if (this.state !== 'menu' || !this.level) return;
     const party = this.net.party;
@@ -953,7 +953,7 @@ export class Game {
     } else if (this.winner || el > L.timeLimit) this.endRound();
   }
 
-  /** Party member: only our own banana's falls and checkpoints. The host decides who qualifies. */
+  /** Party member: only our own peanut's falls and checkpoints. The host decides who qualifies. */
   checkOwnRules() {
     const L = this.level;
     const c = this.playerChar;
@@ -1149,7 +1149,7 @@ export class Game {
     }
     const next = this.mapFor(this.round + 1).title;
     const playerIn = pc && q.includes(pc);
-    const sub = `${q.length} of ${this.chars.length} bananas advance to Round ${this.round + 2}: ${next}`;
+    const sub = `${q.length} of ${this.chars.length} peanuts advance to Round ${this.round + 2}: ${next}`;
     let buttons;
     if (sync && !sync.host) {
       // The host moves everyone on; the countdown on the button follows theirs.
@@ -1539,7 +1539,7 @@ export class Game {
     this.ui.toast(msg, 6);
   }
 
-  /** Host: a party member left mid-match; a bot takes over their banana. */
+  /** Host: a party member left mid-match; a bot takes over their peanut. */
   onRemoteLeft(c) {
     const p = c.participant;
     p.left = true;
@@ -1552,7 +1552,7 @@ export class Game {
     this.ui.feed(`${p.name} left · a bot took over`, p.color, 'warn');
   }
 
-  /** Our banana (or, hosting, a bot) dived into someone else's. */
+  /** Our peanut (or, hosting, a bot) dived into someone else's. */
   netHit(target, n, s, up, stun) {
     if (this.sync) this.sync.sendHit(target, n, s, up, stun);
   }
@@ -1617,7 +1617,7 @@ export class Game {
     this.shadowFocus.copy(f.pos);
   }
 
-  /** Main lobby camera: your banana front and centre, sliding aside when a panel opens. */
+  /** Main lobby camera: your peanut front and centre, sliding aside when a panel opens. */
   updateMenuCamera(dt) {
     const wide = this.camera.aspect > 1.05;
     const t = this.level.time;

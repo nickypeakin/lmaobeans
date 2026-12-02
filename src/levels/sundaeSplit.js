@@ -17,16 +17,16 @@ function popCurve(u) {
   return 0;
 }
 
-/** Race: slide through the peel walls, pick a path at the split, bounce up the ladder and cross the rocking bridge. */
-export class BananaSplit extends Level {
-  static title = 'Banana Split';
-  static blurb = 'Sliding peel walls, a split path, a bounce ladder, a rocking bridge and pop-up pegs.';
+/** Race: slide through the wafer walls, pick a path at the split, bounce up the ladder and cross the rocking bridge. */
+export class SundaeSplit extends Level {
+  static title = 'Sundae Split';
+  static blurb = 'Sliding wafer walls, a split path, a bounce ladder, a rocking bridge and pop-up pegs.';
 
   constructor(game) {
     super(game);
-    this.name = BananaSplit.title;
+    this.name = SundaeSplit.title;
     this.type = 'race';
-    this.desc = 'Squeeze through the sliding peel walls, pick a path at the split, bounce up the ladder, cross the rocking bridge and dodge the pop-up pegs to the finish.';
+    this.desc = 'Squeeze through the sliding wafer walls, pick a path at the split, bounce up the ladder, cross the rocking bridge and dodge the pop-up pegs to the finish.';
     this.killY = -14;
     this.timeLimit = 160;
     this.finishZ = 179;
@@ -73,9 +73,9 @@ export class BananaSplit extends Level {
         q.identity();
       },
     });
-    this.makeArch(0, 7.3, 0, 21, '#ffd23f', 'BANANA SPLIT', '#7a4a32');
+    this.makeArch(0, 7.3, 0, 21, '#ffd23f', 'SUNDAE SPLIT', '#7a4a32');
 
-    // ---------------- Section A: peel walls with a sliding gap
+    // ---------------- Section A: wafer walls with a sliding gap
     this.box({ size: [18, 2, 38], pos: [0, -1, 26], color: '#ffe9a8', tex: 'tiles' });
     this.pillar(0, 17, -2.1, 1.8, '#ffd9b0');
     this.pillar(0, 35, -2.1, 1.8, '#ffd9b0');

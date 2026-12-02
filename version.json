@@ -1,11 +1,10 @@
 {
-  "version": 15,
+  "version": 16,
   "date": "2026-12-02",
   "notes": [
-    "Controller support: left stick moves, right stick looks, A jumps, B or X dives, Y starts the lobby, Start pauses.",
-    "Touch controls: an on-screen stick, drag to look, and Jump, Dive and Start now buttons.",
-    "Practice: play any of the six maps on its own against bots, with no RP at stake.",
-    "Personal records on every map (best times, places, survivals and star grabs), shown on your player card.",
-    "Hints on screen now match the controls you're using."
+    "The players are peanuts now: a two-bump shell with a crinkly, netted texture, plus the same faces, hats and wobbly walk.",
+    "New peanut-tan colour, the default for new players.",
+    "Banana Split is now Sundae Split, with wafer walls. Your records on it carry over.",
+    "Every mention of bananas in the game now says peanuts."
   ]
 }

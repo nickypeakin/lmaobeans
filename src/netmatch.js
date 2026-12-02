@@ -3,7 +3,7 @@ import { wrapAngle, lerp } from './utils.js';
 /**
  * Keeps a party match in step. The party leader's game is the host: it runs the
  * bots, the rules and anything random, and shares it all through its party-room
- * presence. Everyone else runs their own banana locally (so controls feel
+ * presence. Everyone else runs their own peanut locally (so controls feel
  * instant), shares its state the same way, and shows everybody else as
  * "puppets" that smoothly follow what arrives.
  */
@@ -152,7 +152,7 @@ export class MatchSync {
     for (const c of g.chars) {
       const i = c.participant.idx;
       if (i === undefined) continue;
-      // Players' own bananas reach everyone from their own presence.
+      // Players' own peanuts reach everyone from their own presence.
       const own = this.roster[i] && !this.left.has(i);
       sn[i] = !own && (c.active || c.eliminated) ? packChar(c) : null;
     }
@@ -200,7 +200,7 @@ export class MatchSync {
     for (const p of peers) {
       if (p.sameTab) continue;
       const pr = p.presence || {};
-      // Other humans' own bananas come straight from them.
+      // Other humans' own peanuts come straight from them.
       const ms = pr.ms;
       if (ms && ms.id === this.id) {
         const idx = this.peerIndex(p.peer);
@@ -221,7 +221,7 @@ export class MatchSync {
         if (Array.isArray(hs.sn)) {
           const lf = Array.isArray(hs.lf) ? hs.lf : [];
           hs.sn.slice(0, 24).forEach((a, idx) => {
-            // Players' own bananas come from their own presence, unless a bot took over.
+            // Players' own peanuts come from their own presence, unless a bot took over.
             if (!a || (this.roster[idx] && !lf.includes(idx))) return;
             const c = g.charByIdx(idx);
             if (c && c.puppet) pushSample(c, a, now);
@@ -234,7 +234,7 @@ export class MatchSync {
       else if (!this.goneSince) this.goneSince = now;
     }
 
-    // Host: a player who left the party, or went back to the menu, hands their banana to a bot.
+    // Host: a player who left the party, or went back to the menu, hands their peanut to a bot.
     if (this.host) {
       const pres = new Map(peers.map((p) => [p.peer, p.presence || {}]));
       const settled = now - this.createdAt > 8000;
@@ -286,7 +286,7 @@ export class MatchSync {
 
   // ---------------------------------------------------------------- hits
 
-  /** Our banana (or, on the host, a bot) dived into someone else's: tell their owner. */
+  /** Our peanut (or, on the host, a bot) dived into someone else's: tell their owner. */
   sendHit(target, n, s, up, stun) {
     const idx = target.participant.idx;
     const now = performance.now();

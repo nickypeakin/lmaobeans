@@ -1,6 +1,6 @@
 # LMAObeans
 
-A 3D party-royale obstacle game that runs in the browser. You and 23 bots, all of you bananas with arms and legs, race, survive and scramble through three rounds. Only one banana takes the crown.
+A 3D party-royale obstacle game that runs in the browser. You and 23 bots, all of you peanuts with arms and legs, race, survive and scramble through three rounds. Only one peanut takes the crown.
 
 Built with [three.js](https://threejs.org/), which is vendored in `vendor/`. It uses plain ES modules, so there's no build step and nothing to install.
 
@@ -69,12 +69,12 @@ With a controller, **A** also presses **Play** on the menu, **Resume** when paus
 
 Tips:
 - Dive while you're in the air to stretch a jump.
-- Diving into another banana knocks them over.
+- Diving into another peanut knocks them over.
 - You can stand on other players' heads.
 
 ## The main lobby
 
-The main menu is a lobby with your banana standing in the middle.
+The main menu is a lobby with your peanut standing in the middle.
 
 - **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, your MMR, ranked matches, wins and win rate, and **Your records**.
 
@@ -87,8 +87,8 @@ Your best on each map is saved in your browser, and it counts in every mode: sho
 - **Finals**: how many times you grabbed the Golden Star, and your fastest grab.
 
 Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
-- **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 bananas in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
-- **Customise**: change your name, colour and hat. Your banana updates as you go.
+- **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
+- **Customise**: change your name, colour and hat. Your peanut updates as you go.
 - **Friends**: your party, friend requests, friends and who's online right now.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
@@ -104,11 +104,11 @@ The leaderboard needs the game opened in Claude, where it's shared by everyone w
 Friends and parties work when the game is open in Claude. Everyone who plays needs to be able to open that copy of the game (share it from the Share menu).
 
 - **Adding friends**: the Friends tab lists everyone who has the game open right now under **Online now**. You can also add people from the Leaderboard with **+**. Once you've both added each other, you're friends. Requests you get show up with a badge on the Friends tab.
-- **Parties**: invite an online friend and a party starts, with you as its leader. They get an invite with **Join** and **Not now**. A party holds up to 4 players, and your party's bananas stand next to yours on the menu stage.
-- **Queueing together**: the leader picks Ranked or Unranked and presses Play. Everyone in the party drops into the same lobby and plays the same 24-banana match, with bots filling the other spots. In Ranked, the bots match the highest-ranked player in the party, and each player gains or loses their own RP and MMR.
-- **Leaving**: leave a party from the party strip above the Play button or from the Friends tab. The leader can remove players. If someone quits a party match, a bot takes over their banana. If the leader quits, the match ends for everyone with no MMR lost.
+- **Parties**: invite an online friend and a party starts, with you as its leader. They get an invite with **Join** and **Not now**. A party holds up to 4 players, and your party's peanuts stand next to yours on the menu stage.
+- **Queueing together**: the leader picks Ranked or Unranked and presses Play. Everyone in the party drops into the same lobby and plays the same 24-peanut match, with bots filling the other spots. In Ranked, the bots match the highest-ranked player in the party, and each player gains or loses their own RP and MMR.
+- **Leaving**: leave a party from the party strip above the Play button or from the Friends tab. The leader can remove players. If someone quits a party match, a bot takes over their peanut. If the leader quits, the match ends for everyone with no MMR lost.
 
-The leader's game hosts the match: it runs the bots, the rules and the meteors, and shares them through Claude's live room. Each player's own banana runs on their own screen, so controls feel instant. A party match keeps going while you have the pause menu open. Only your name, colour, hat, RP and the people you've added are saved for friends.
+The leader's game hosts the match: it runs the bots, the rules and the meteors, and shares them through Claude's live room. Each player's own peanut runs on their own screen, so controls feel instant. A party match keeps going while you have the pause menu open. Only your name, colour, hat, RP and the people you've added are saved for friends.
 
 ## Ranked and Unranked
 
@@ -158,7 +158,7 @@ Every show has three rounds, and each round is played on one of two maps, picked
 
 **Round 1: race.** The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
 - **Wobble Run**: get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish.
-- **Banana Split**: squeeze through the gaps in the sliding peel walls, then pick a path at the split (hop the bobbing scoops on the left or jump the spinners on the beam on the right). Bounce up the three-step ladder, cross the rocking bridge and get past the pop-up pegs to the finish.
+- **Sundae Split**: squeeze through the gaps in the sliding wafer walls, then pick a path at the split (hop the bobbing scoops on the left or jump the spinners on the beam on the right). Bounce up the three-step ladder, cross the rocking bridge and get past the pop-up pegs to the finish.
 
 **Round 2: survival.** Stay on until half the field is gone or the 75s timer runs out.
 - **Meteor Mayhem**: meteors crack the tiled island and the edges keep crumbling away.
@@ -182,7 +182,7 @@ src/
   main.js             entry point
   game.js             tournament flow, rounds, camera and HUD wiring
   physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
-  character.js        banana model (curved body, arms, legs), movement, tackles
+  character.js        peanut model (two-lobed shell, arms, legs), movement, tackles
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera with wall avoidance
   input.js            keyboard and mouse, game controllers and touch controls
@@ -203,7 +203,7 @@ src/
     menuStage.js      island behind the main menu
     lobby.js          pre-game lobby plaza
     wobbleRun.js      round 1 (race)
-    bananaSplit.js    round 1 (race)
+    sundaeSplit.js    round 1 (race)
     meteorMayhem.js   round 2 (survival)
     puckPanic.js      round 2 (survival)
     summitStar.js     round 3 (final)
@@ -219,7 +219,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=15`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=16`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
@@ -228,7 +228,7 @@ src/
 
 - `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
 - `?speed=2` runs the simulation at 2× speed.
-- `?map=banana-split` always plays that map in its round (the map's name in lower case, with dashes). Ignored in party matches.
+- `?map=sundae-split` always plays that map in its round (the map's name in lower case, with dashes). Ignored in party matches.
 - `?round=2` starts the show at round 2 (or 3), so you can try a map without playing the rounds before it. Ignored in party matches.
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.

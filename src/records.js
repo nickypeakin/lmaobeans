@@ -42,6 +42,9 @@ export class Records {
           bestPlace: num(r.bestPlace),
         };
       }
+      // Sundae Split used to be called Banana Split: keep its records.
+      if (maps['banana-split'] && !maps['sundae-split']) maps['sundae-split'] = maps['banana-split'];
+      delete maps['banana-split'];
       return { maps, shows: Math.max(0, Math.floor(Number(j.shows)) || 0), crowns: Math.max(0, Math.floor(Number(j.crowns)) || 0) };
     } catch {
       return empty;

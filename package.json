@@ -2,7 +2,7 @@
   "name": "lmaobeans",
   "version": "1.0.0",
   "private": true,
-  "description": "A 3D banana party royale that runs in the browser.",
+  "description": "A 3D peanut party royale that runs in the browser.",
   "type": "module",
   "scripts": {
     "start": "node server.js",

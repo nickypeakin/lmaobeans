@@ -391,7 +391,7 @@ export class Net {
     this.pushPresence();
   }
 
-  /** My presence in the party room: who I am, plus (while playing) my banana. */
+  /** My presence in the party room: who I am, plus (while playing) my peanut. */
   pushPartyPresence(extra = null) {
     const p = this.party;
     if (!p) return;
