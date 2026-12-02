@@ -164,7 +164,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=8`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=9`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

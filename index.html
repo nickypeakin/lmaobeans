@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -137,34 +137,148 @@
     </div>
 
     <noscript>Wobble Rumble needs JavaScript to run.</noscript>
+    <script>
+      // If the game's code can't run (an old browser, or something blocking its files),
+      // say why on screen instead of leaving a bare menu. Plain old JavaScript on purpose.
+      (function () {
+        var errors = [];
+        var done = false;
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href)) errors.push('Could not load ' + (t.src || t.href));
+            else if (e.message) errors.push(e.message);
+          },
+          true
+        );
+        function started() {
+          return !!window.__game || !!document.querySelector('.fatal');
+        }
+        function browserName() {
+          var ua = navigator.userAgent;
+          var tests = [['Edge', /Edg\/(\d+)/], ['Firefox', /Firefox\/(\d+)/], ['Chrome', /Chrome\/(\d+)/], ['Safari', /Version\/(\d+(\.\d+)?).*Safari/]];
+          for (var i = 0; i < tests.length; i++) {
+            var m = ua.match(tests[i][1]);
+            if (m) return tests[i][0] + ' ' + m[1] + (/CrOS/.test(ua) ? ' on a Chromebook' : '');
+          }
+          return 'an unknown browser';
+        }
+        function gameFiles() {
+          var out = [];
+          try {
+            var map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+            for (var k in map) out.push(map[k]);
+          } catch (e) {}
+          return out;
+        }
+        function checkFiles(cb) {
+          var list = gameFiles();
+          if (!window.fetch || !window.Promise || !list.length) return cb([]);
+          Promise.all(
+            list.map(function (url) {
+              var name = url.split('?')[0].split('/').pop();
+              return fetch(url).then(
+                function (r) {
+                  var type = (r.headers.get('content-type') || 'nothing').split(';')[0];
+                  if (!r.ok) return name + ' (error ' + r.status + ')';
+                  if (!/javascript|ecmascript/i.test(type)) return name + ' (came back as ' + type + ')';
+                  return null;
+                },
+                function () {
+                  return name + ' (blocked)';
+                }
+              );
+            })
+          ).then(function (res) {
+            cb(res.filter(Boolean));
+          });
+        }
+        function show(lines, detail) {
+          if (started()) return;
+          var box = document.createElement('div');
+          box.className = 'fatal';
+          box.style.cssText =
+            'position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#2a1f4d;color:#fff;font:600 18px/1.45 Fredoka,system-ui,sans-serif';
+          var h = document.createElement('div');
+          h.style.cssText = 'font-size:26px;font-weight:700';
+          h.textContent = "Wobble Rumble couldn't start";
+          box.appendChild(h);
+          for (var i = 0; i < lines.length; i++) {
+            var p = document.createElement('div');
+            p.style.cssText = 'max-width:620px';
+            p.textContent = lines[i];
+            box.appendChild(p);
+          }
+          var small = document.createElement('div');
+          small.style.cssText = 'max-width:620px;font-size:14px;opacity:.75;word-break:break-word';
+          small.textContent = 'Browser: ' + browserName() + (detail ? ' · ' + detail : '');
+          box.appendChild(small);
+          var b = document.createElement('button');
+          b.textContent = 'Try again';
+          b.style.cssText = 'font:700 18px Fredoka,system-ui,sans-serif;padding:10px 26px;border:0;border-radius:999px;background:#ff5fa2;color:#fff;cursor:pointer';
+          b.onclick = function () {
+            location.reload();
+          };
+          box.appendChild(b);
+          document.body.appendChild(box);
+        }
+        function check() {
+          if (done || started()) return;
+          done = true;
+          checkFiles(function (bad) {
+            var err = errors.join(' | ');
+            if (/SyntaxError|module specifier|import map|importmap/i.test(err) && !bad.length) {
+              show(['This browser is too old to run the game. It needs Chrome or Edge 89, Firefox 108 or Safari 16.4, or newer.', 'If this is a school or work device, it may be stuck on an old version. Try another device.'], err);
+            } else if (bad.length) {
+              show(
+                [
+                  "Something on this device stopped the game's code from loading: " + bad.join(', ') + '.',
+                  'A web filter or a browser extension usually causes this. Try an incognito window: if the game works there, an extension is the cause, and you can switch it off for this site.',
+                ],
+                err
+              );
+            } else if (errors.length) {
+              show(['Something went wrong while the game was loading.'], err);
+            } else {
+              show(['The game is taking too long to load. Check the internet connection, then try again.'], '');
+            }
+          });
+        }
+        window.addEventListener('load', function () {
+          setTimeout(check, 800);
+        });
+        setTimeout(check, 30000);
+      })();
+    </script>
     <!-- Version stamps make browsers fetch fresh scripts after an update. Bump "v" when publishing. -->
     <script type="importmap">
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=8",
-          "./src/ai.js": "./src/ai.js?v=8",
-          "./src/audio.js": "./src/audio.js?v=8",
-          "./src/camera.js": "./src/camera.js?v=8",
-          "./src/character.js": "./src/character.js?v=8",
-          "./src/env.js": "./src/env.js?v=8",
-          "./src/game.js": "./src/game.js?v=8",
-          "./src/input.js": "./src/input.js?v=8",
-          "./src/materials.js": "./src/materials.js?v=8",
-          "./src/names.js": "./src/names.js?v=8",
-          "./src/net.js": "./src/net.js?v=8",
-          "./src/netmatch.js": "./src/netmatch.js?v=8",
-          "./src/particles.js": "./src/particles.js?v=8",
-          "./src/physics.js": "./src/physics.js?v=8",
-          "./src/ranked.js": "./src/ranked.js?v=8",
-          "./src/ui.js": "./src/ui.js?v=8",
-          "./src/utils.js": "./src/utils.js?v=8",
-          "./src/levels/level.js": "./src/levels/level.js?v=8",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=8",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=8",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=8",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=8",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=8"
+          "./src/main.js": "./src/main.js?v=9",
+          "./src/ai.js": "./src/ai.js?v=9",
+          "./src/audio.js": "./src/audio.js?v=9",
+          "./src/camera.js": "./src/camera.js?v=9",
+          "./src/character.js": "./src/character.js?v=9",
+          "./src/env.js": "./src/env.js?v=9",
+          "./src/game.js": "./src/game.js?v=9",
+          "./src/input.js": "./src/input.js?v=9",
+          "./src/materials.js": "./src/materials.js?v=9",
+          "./src/names.js": "./src/names.js?v=9",
+          "./src/net.js": "./src/net.js?v=9",
+          "./src/netmatch.js": "./src/netmatch.js?v=9",
+          "./src/particles.js": "./src/particles.js?v=9",
+          "./src/physics.js": "./src/physics.js?v=9",
+          "./src/ranked.js": "./src/ranked.js?v=9",
+          "./src/ui.js": "./src/ui.js?v=9",
+          "./src/utils.js": "./src/utils.js?v=9",
+          "./src/levels/level.js": "./src/levels/level.js?v=9",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=9",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=9",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=9",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=9",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=9"
         }
       }
     </script>
