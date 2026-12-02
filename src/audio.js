@@ -109,6 +109,10 @@ export class Sound {
     const f = hi ? 1046 : 523;
     this.tone(f, f, hi ? 0.55 : 0.2, { type: 'square', vol: 0.09 });
   }
+  checkpoint() {
+    this.tone(784, 784, 0.12, { type: 'triangle', vol: 0.14 });
+    this.tone(1175, 1175, 0.22, { type: 'triangle', vol: 0.14, delay: 0.08 });
+  }
   qualify() {
     [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.25, { type: 'triangle', vol: 0.18, delay: i * 0.09 }));
     this.tone(1318, 1318, 0.5, { type: 'triangle', vol: 0.12, delay: 0.36 });

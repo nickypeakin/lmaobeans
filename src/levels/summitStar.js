@@ -233,8 +233,11 @@ export class SummitStar extends Level {
     // ---------------- Checkpoints, waypoints, spawns
     this.checkpoints = [
       { z: -100, spawn: [0, 1, 2], w: 6, d: 3, wp: 0 },
+      { z: 22, spawn: [0, 3.4, 22.5], w: 4, d: 0.4, wp: 1 },
       { z: 44.5, spawn: [0, 6, 45.5], w: 2, d: 0.8, wp: 2 },
+      { z: 58.5, spawn: [0, 6, 58.75], w: 1.5, d: 0.4, wp: 3 },
       { z: 76.5, spawn: [0, 6, 77.5], w: 2.5, d: 0.6, wp: 3 },
+      { z: 89, spawn: [-1.2, 9, 90.2], w: 1, d: 0.5, wp: 7 },
       { z: 101.5, spawn: [0, 12, 104], w: 6, d: 1, wp: 9 },
     ];
     const blockWp = (i) => ({ z: blocks[i][0], dyn: (c, t) => blocks[i][2](t), reach: 0.6 });

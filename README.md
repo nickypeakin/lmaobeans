@@ -44,7 +44,7 @@ Any other static server works too, for example `python3 -m http.server 8000`. Op
 
 The game is fully static, so GitHub Pages can host it. In the repo, go to **Settings → Pages**, set **Source** to **Deploy from a branch**, pick `claude/happy-darwin-xaypjw` and the `/ (root)` folder, then press **Save**. After a minute or two the game is at **https://nickypeakin.github.io/lmaobeans/**, and every push to that branch updates it.
 
-The browser version runs solo matches, and your RP and MMR are kept in that browser. Friends, parties and the shared leaderboard need Claude's live connection, so they only work in the Claude artifact.
+On the website, **Play** matches you with other people who are playing right now, and party links let you play with friends (see [Playing online on the website](#playing-online-on-the-website)). Your RP and MMR are kept in your browser. Friend lists and the shared leaderboard need Claude, so they only work in the Claude artifact.
 
 The empty `.nojekyll` file tells Pages to serve the files as they are, without running them through Jekyll.
 
@@ -89,7 +89,7 @@ Your best on each map is saved in your browser, and it counts in every mode: sho
 Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
 - **Practice**: play any of the six maps on its own against bots, with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
 - **Customise**: change your name, colour and hat. Your peanut updates as you go.
-- **Friends**: your party, friend requests, friends and who's online right now.
+- **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
 - **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
@@ -99,7 +99,25 @@ Beat a best and the game cheers it as a **New personal best!** The player card a
 
 The leaderboard needs the game opened in Claude, where it's shared by everyone who can play that copy. You get on it once you've played a ranked match. Only your name, colour, hat, RP, MMR, wins and match count are shared. Anywhere else, the board shows only you.
 
-## Friends and parties
+## Playing online on the website
+
+Anyone who opens **https://nickypeakin.github.io/lmaobeans/** can play with anyone else who has it open. There's nothing to sign up for.
+
+- **Quick Play**: press **Play** and the game spends about 8 seconds looking for other people who pressed Play in the same mode (Ranked or Unranked). Whoever started looking first hosts, and up to 4 of you drop into the same 24-peanut show, with bots in the other spots. Press **Start now** to stop looking and go, or **Cancel**. If nobody turns up, you play with bots as usual.
+- **Party links**: open the **Online** tab, press **Make a party link**, then **Copy** and send the link to friends. Opening it brings them straight into your party. The leader picks the mode and presses Play, the same as a party in Claude (see below).
+- **Online now**: the Online tab lists who else has the game open. The party leader can **Invite** them.
+- **Go offline**: turns online play off (remembered in your browser). Play then starts a show with bots straight away. **Go online** turns it back on.
+
+How it works: the game talks to a free public MQTT server (`broker.emqx.io`, with `broker.hivemq.com` as a backup) over a secure WebSocket, using topics under `lmaobeans/v1/`. Each player repeats their presence every few seconds, and a party match is kept in step the same way as in Claude: the leader's game hosts it. The code is in `src/relay.js`.
+
+Things to know:
+- The server is public, so anyone can read what goes through it: your name, colour, hat, RP and where your peanut is. Use a nickname, not your real name. Your browser keeps a random player id so other players can tell you apart; nothing else about you is sent.
+- Players aren't verified the way they are in Claude, so someone could pretend to be someone else. It's a game, so the worst they can do is mess about in a match.
+- Some school, work and public networks block the server. The Online tab then says it can't connect, and you play with bots.
+- It's a free service with no promises: if it's down, the game carries on offline.
+- Online play only runs on the website (or a local copy opened with `?online`). The Claude artifact keeps using Claude's own connection, with friends and the shared leaderboard.
+
+## Friends and parties (in Claude)
 
 Friends and parties work when the game is open in Claude. Everyone who plays needs to be able to open that copy of the game (share it from the Share menu).
 
@@ -157,6 +175,8 @@ After you hit **Play** you land in the lobby, a plaza where you can run around w
 Every show has three rounds, and each round is played on one of two maps, picked at random when the show starts. In a party, everyone gets the same maps.
 
 **Round 1: race.** The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
+
+Fall off in a race or a final and you're put back at your last checkpoint. There's one every stretch of the course (10 on Wobble Run, 9 on Sundae Split, 6 on Summit Star, 5 on Cloud Climb), and the game says **Checkpoint!** when you reach one.
 - **Wobble Run**: get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish.
 - **Sundae Split**: squeeze through the gaps in the sliding wafer walls, then pick a path at the split (hop the bobbing scoops on the left or jump the spinners on the beam on the right). Bounce up the three-step ladder, cross the rocking bridge and get past the pop-up pegs to the finish.
 
@@ -195,7 +215,8 @@ src/
   env.js              sky, clouds, goo sea and decorations
   materials.js        shared materials and canvas-generated textures
   ranked.js           ranked tiers, RP and MMR rules, badges, saving, leaderboard
-  net.js              online presence, friends, invites and parties
+  net.js              online presence, friends, invites, parties and Quick Play
+  relay.js            website online play: a small MQTT client for a public relay
   netmatch.js         keeps a party match in step (host state, puppets, hits)
   names.js, ui.js, utils.js
   levels/
@@ -219,7 +240,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=16`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=17`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
@@ -233,4 +254,7 @@ src/
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
 - `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customise keeps it on.
+- `?online` turns on website online play (the public relay) on a local copy.
+- `?relay=ws://127.0.0.1:8883` uses an MQTT broker on this computer instead of the public one, for testing (only `localhost` or `127.0.0.1` addresses are accepted).
+- `?party=<code>` joins that party once connected. Party links use this.
 - `window.__game` exposes the game object in the browser console.

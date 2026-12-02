@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=16" />
+    <link rel="stylesheet" href="style.css?v=17" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -56,7 +56,7 @@
       <nav class="menu-nav" aria-label="Menu">
         <button class="nav-btn" data-panel="practice">Practice</button>
         <button class="nav-btn" data-panel="customize">Customise</button>
-        <button class="nav-btn" data-panel="friends">Friends<span id="friends-badge" class="nav-badge hidden"></span></button>
+        <button class="nav-btn" data-panel="friends"><span id="friends-label">Friends</span><span id="friends-badge" class="nav-badge hidden"></span></button>
         <button class="nav-btn" data-panel="leaderboard">Leaderboard</button>
         <button class="nav-btn" data-panel="how">How to play</button>
         <button id="menu-mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
@@ -109,7 +109,7 @@
       </aside>
 
       <aside id="panel-friends" class="side-panel hidden" aria-label="Friends and party">
-        <header><h2>Friends</h2><button class="panel-close" aria-label="Close">✕</button></header>
+        <header><h2 id="friends-title">Friends</h2><button class="panel-close" aria-label="Close">✕</button></header>
         <div id="fr-body" class="fr-body"></div>
       </aside>
 
@@ -131,6 +131,13 @@
           </ul>
           <p class="field-note">Each round's map is picked at random when a show starts. Everyone in a party gets the same maps.</p>
           <p>Want to learn a map first? <b>Practice</b> lets you play any of them on its own against bots, with no RP at stake. Your best times and places are saved on your player card.</p>
+          <p>Fall off in a race or a final and you're back at your last <b>checkpoint</b>. Every map has plenty, and the game tells you each time you reach one.</p>
+          <h3>Playing online</h3>
+          <p>
+            On the LMAObeans website, <b>Play</b> first looks for other people who pressed Play (Quick Play). Up to 4 of you play the show together,
+            with bots in the other spots. Playing with friends? Open the <b>Online</b> tab, make a party link and send it to them.
+            Online play there goes through a free public server, so other players can see your name: use a nickname.
+          </p>
           <h3>Controls</h3>
           <p>
             <b>Keyboard and mouse:</b> <kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> or <kbd>Click</kbd> dive · mouse to look ·
@@ -302,36 +309,37 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=16",
-          "./src/ai.js": "./src/ai.js?v=16",
-          "./src/audio.js": "./src/audio.js?v=16",
-          "./src/camera.js": "./src/camera.js?v=16",
-          "./src/character.js": "./src/character.js?v=16",
-          "./src/env.js": "./src/env.js?v=16",
-          "./src/game.js": "./src/game.js?v=16",
-          "./src/health.js": "./src/health.js?v=16",
-          "./src/input.js": "./src/input.js?v=16",
-          "./src/records.js": "./src/records.js?v=16",
-          "./src/materials.js": "./src/materials.js?v=16",
-          "./src/names.js": "./src/names.js?v=16",
-          "./src/net.js": "./src/net.js?v=16",
-          "./src/netmatch.js": "./src/netmatch.js?v=16",
-          "./src/particles.js": "./src/particles.js?v=16",
-          "./src/physics.js": "./src/physics.js?v=16",
-          "./src/ranked.js": "./src/ranked.js?v=16",
-          "./src/ui.js": "./src/ui.js?v=16",
-          "./src/utils.js": "./src/utils.js?v=16",
-          "./src/version.js": "./src/version.js?v=16",
-          "./src/viewguard.js": "./src/viewguard.js?v=16",
-          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=16",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=16",
-          "./src/levels/level.js": "./src/levels/level.js?v=16",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=16",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=16",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=16",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=16",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=16",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=16"
+          "./src/main.js": "./src/main.js?v=17",
+          "./src/ai.js": "./src/ai.js?v=17",
+          "./src/audio.js": "./src/audio.js?v=17",
+          "./src/camera.js": "./src/camera.js?v=17",
+          "./src/character.js": "./src/character.js?v=17",
+          "./src/env.js": "./src/env.js?v=17",
+          "./src/game.js": "./src/game.js?v=17",
+          "./src/health.js": "./src/health.js?v=17",
+          "./src/input.js": "./src/input.js?v=17",
+          "./src/records.js": "./src/records.js?v=17",
+          "./src/relay.js": "./src/relay.js?v=17",
+          "./src/materials.js": "./src/materials.js?v=17",
+          "./src/names.js": "./src/names.js?v=17",
+          "./src/net.js": "./src/net.js?v=17",
+          "./src/netmatch.js": "./src/netmatch.js?v=17",
+          "./src/particles.js": "./src/particles.js?v=17",
+          "./src/physics.js": "./src/physics.js?v=17",
+          "./src/ranked.js": "./src/ranked.js?v=17",
+          "./src/ui.js": "./src/ui.js?v=17",
+          "./src/utils.js": "./src/utils.js?v=17",
+          "./src/version.js": "./src/version.js?v=17",
+          "./src/viewguard.js": "./src/viewguard.js?v=17",
+          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=17",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=17",
+          "./src/levels/level.js": "./src/levels/level.js?v=17",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=17",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=17",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=17",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=17",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=17",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=17"
         }
       }
     </script>

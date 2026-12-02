@@ -294,8 +294,14 @@ export class SundaeSplit extends Level {
     const merge = 5 + this.stones.length;
     this.checkpoints = [
       { z: -100, spawn: [0, 1, 1], w: 7, d: 3, wp: 0 },
+      { z: 16.5, spawn: [0, 1, 20], w: 5, d: 1, wp: 2 },
+      { z: 26.5, spawn: [0, 1, 30], w: 5, d: 1, wp: 3 },
       { z: 45.5, spawn: [0, 1, 47.5], w: 6, d: 1, wp: 4 },
+      // Halfway along the split (either path), back on the beam between two spinners.
+      { z: 70, spawn: [6, 1, 70.5], w: 0.8, d: 0.4, wp: 5 + this.stones.findIndex((s) => s.z > 70.5) },
       { z: 91.5, spawn: [0, 1, 94], w: 6, d: 1.5, wp: merge },
+      { z: 103.5, spawn: [0, 4, 104], w: 5, d: 0.4, wp: merge + 2 },
+      { z: 111.5, spawn: [0, 7, 112], w: 5, d: 0.4, wp: merge + 3 },
       { z: 116, spawn: [0, 10, 120], w: 5, d: 1.5, wp: merge + 3 },
       { z: 152.5, spawn: [0, 10, 154], w: 5, d: 0.8, wp: merge + 4 + this.rockers.length },
     ];

@@ -570,18 +570,7 @@ export class Character {
 
   onLand(speed) {
     if (speed > 4) this.sqV -= Math.min(speed, 20) * 0.32;
-    if (speed > 9) {
-      this.game.particles.emit('puff', { x: this.pos.x, y: this.pos.y - 0.45, z: this.pos.z }, 6, {
-        speed: 2.2,
-        up: 0.6,
-        life: [0.3, 0.55],
-        size: [0.25, 0.4],
-        colors: ['#ffffff', '#f2eefc'],
-        gravity: 0,
-        drag: 4,
-      });
-      this.game.sfx('land', this);
-    }
+    if (speed > 9) this.game.sfx('land', this);
   }
 
   knockback(n, s, up = 4.5, stunTime = 1.0) {

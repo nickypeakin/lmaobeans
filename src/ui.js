@@ -68,8 +68,10 @@ export class UI {
     this.$(id).classList.toggle('hidden', !on);
   }
 
-  buildMenu(settings, { onChange, onPlay, onMode }) {
+  buildMenu(settings, { onChange, onPlay, onMode, onOnline, onCancelSearch }) {
     this.onMode = onMode;
+    this.onOnline = onOnline;
+    this.onCancelSearch = onCancelSearch;
     this.buildRankedHow();
     for (const b of document.querySelectorAll('.nav-btn')) {
       b.addEventListener('click', () => this.openPanel(this.panel === b.dataset.panel ? null : b.dataset.panel));
@@ -574,6 +576,14 @@ export class UI {
   /** Badge, invites, the party strip and (if open) the Friends panel. */
   renderSocial() {
     const net = this.g.net;
+    const web = net.mode === 'relay';
+    if (web !== this.webLabels) {
+      // On the website the Friends tab is about playing online.
+      this.webLabels = web;
+      this.$('friends-label').textContent = web ? 'Online' : 'Friends';
+      this.$('friends-title').textContent = web ? 'Play online' : 'Friends';
+      this.measureNav();
+    }
     const reqs = net.ready ? net.requests() : [];
     const invites = net.ready ? net.pendingInvites() : [];
     const n = reqs.length + invites.length;
@@ -623,7 +633,8 @@ export class UI {
     const p = net.party;
     const members = p ? p.members : [];
     const mode = p && !p.isLeader ? p.mode : g.settings.mode;
-    const key = JSON.stringify([!!p, p && p.isLeader, mode, members.map((m) => [m.peer, m.name, m.color, m.leader, m.status, m.me])]);
+    const search = net.search && p ? [net.search.phase, net.searchLeft()] : null;
+    const key = JSON.stringify([!!p, p && p.isLeader, mode, search, members.map((m) => [m.peer, m.name, m.color, m.leader, m.status, m.me])]);
     if (key === this.partyKey) return;
     this.partyKey = key;
     const strip = this.$('party-strip');
@@ -638,7 +649,8 @@ export class UI {
       return;
     }
     const head = el('div', 'ps-head');
-    head.append(el('b', '', `Party ${members.length}/4`), el('span', 'ps-mode', label), button('Leave', '', () => net.leaveParty()));
+    if (search) head.append(el('b', '', search[0] === 'lead' ? 'Finding players…' : 'Match found!'), el('span', 'ps-mode', label), button('Cancel', '', () => this.onCancelSearch()));
+    else head.append(el('b', '', `Party ${members.length}/4`), el('span', 'ps-mode', label), button('Leave', '', () => net.leaveParty()));
     const list = el('div', 'ps-members');
     for (const m of members) {
       const chip = el('span', 'ps-chip' + (m.me ? ' me' : ''));
@@ -648,10 +660,28 @@ export class UI {
       list.appendChild(chip);
     }
     strip.append(head, list);
+    if (search) {
+      strip.classList.add('searching');
+      const lead = members.find((m) => m.leader);
+      if (search[0] === 'lead') {
+        const found = members.length - 1;
+        play.textContent = 'Start now';
+        strip.appendChild(
+          el('p', 'ps-note', found ? `Found ${found} player${found === 1 ? '' : 's'}! Starting in ${search[1]}s…` : `Starting in ${search[1]}s. Nobody turns up? You play with bots.`),
+        );
+      } else {
+        play.textContent = 'Starting soon…';
+        play.disabled = true;
+        strip.appendChild(el('p', 'ps-note', `${lead ? lead.name : 'The host'} starts the match in a moment.`));
+      }
+      return;
+    }
+    strip.classList.remove('searching');
     if (p.isLeader) {
       const ready = members.filter((m) => m.me || m.status === 'menu').length;
       play.textContent = `Play ${label}`;
-      if (members.length < 2) strip.appendChild(el('p', 'ps-note', 'Invite online friends from the Friends tab.'));
+      if (members.length < 2)
+        strip.appendChild(el('p', 'ps-note', net.mode === 'relay' ? 'Send friends your party link from the Online tab.' : 'Invite online friends from the Friends tab.'));
       else if (ready < members.length) strip.appendChild(el('p', 'ps-note', 'Friends still in a match join your next one.'));
     } else {
       const lead = members.find((m) => m.leader);
@@ -665,6 +695,10 @@ export class UI {
   /** The Friends panel: party, requests, friends, people online. */
   renderFriends() {
     const net = this.g.net;
+    if (net.mode === 'relay') {
+      this.renderOnline();
+      return;
+    }
     const body = this.$('fr-body');
     const p = net.party;
     const data = net.ready
@@ -685,7 +719,7 @@ export class UI {
     body.innerHTML = '';
     if (!net.ready) {
       body.appendChild(
-        el('p', 'fr-note', 'Friends and parties work when LMAObeans is open in Claude. Open it there and share it from the Share menu, so your friends can play too.'),
+        el('p', 'fr-note', 'Online play works on the LMAObeans website and when the game is open in Claude. Open it there to play with other people.'),
       );
       return;
     }
@@ -794,6 +828,136 @@ export class UI {
       const ss = section('Requests sent', sent.length);
       for (const x of sent) ss.appendChild(row(x.color, x.name, 'Waiting for them to add you back', button('Cancel', 'ghost', () => net.removeFriend(x.uid))));
     }
+  }
+
+  /** Website: the Online panel. Quick Play, party links and who's around, through the public relay. */
+  renderOnline() {
+    const net = this.g.net;
+    const body = this.$('fr-body');
+    const p = net.party;
+    const st = net.relayState;
+    const online = st === 'online' && net.ready ? net.onlinePlayers() : [];
+    const link = p ? net.partyLink() : '';
+    const data = {
+      st,
+      party: p ? [p.isLeader, link, p.members.map((m) => [m.peer, m.name, m.color, m.leader, m.status, m.me])] : null,
+      online: online.map((o) => [o.uid, o.name, o.color, o.rp, o.status, o.partySize]),
+      search: !!net.search,
+      copied: this.copiedLink,
+    };
+    const key = JSON.stringify(data);
+    if (key === this.friendsKey) return;
+    this.friendsKey = key;
+    body.innerHTML = '';
+    const section = (title, count) => {
+      const sec = el('section', 'fr-section');
+      const h = el('h3', '', title);
+      if (count !== undefined) h.appendChild(el('span', 'fr-count', String(count)));
+      sec.appendChild(h);
+      body.appendChild(sec);
+      return sec;
+    };
+    const row = (color, name, sub, ...btns) => {
+      const r = el('div', 'fr-row');
+      const who = el('div', 'fr-who');
+      const top = el('b');
+      top.append(dot(color), el('span', 'nm', name));
+      who.appendChild(top);
+      if (sub) who.appendChild(el('small', '', sub));
+      const acts = el('div', 'fr-acts');
+      acts.append(...btns.filter(Boolean));
+      r.append(who, acts);
+      return r;
+    };
+
+    // Connection
+    const cs = el('div', 'on-status on-' + st);
+    const light = el('span', 'on-light');
+    const msg = {
+      connecting: 'Connecting to the online server…',
+      online: online.length ? `You're online. ${online.length} other player${online.length === 1 ? ' has' : 's have'} the game open.` : "You're online. Nobody else has the game open right now.",
+      offline: "Can't reach the online server. Some school, work and public networks block it. You can still play with bots.",
+      off: "You're offline: Play starts a game with bots.",
+    }[st] || '';
+    cs.append(light, el('span', '', msg));
+    body.appendChild(cs);
+    const acts = el('div', 'on-acts');
+    if (st === 'off' || st === 'offline') acts.appendChild(button(st === 'off' ? 'Go online' : 'Try again', 'primary', () => this.onOnline(true)));
+    else acts.appendChild(button('Go offline', 'ghost', () => this.onOnline(false)));
+    body.appendChild(acts);
+    if (st !== 'online') {
+      body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name and colour. Use a nickname, not your real name.'));
+      return;
+    }
+
+    // Quick Play
+    const qs = section('Quick Play');
+    qs.appendChild(
+      el('p', 'fr-note', 'Press Play and the game looks for other players for a few seconds. Up to 4 of you play together, with bots filling the rest of the show.'),
+    );
+
+    // Party
+    const ps = section('Party', p ? `${p.members.length}/4` : undefined);
+    if (!p) {
+      ps.appendChild(el('p', 'fr-note', 'Playing with friends? Make a party and send them the link. Parties hold up to 4.'));
+      const mk = button('Make a party link', 'primary wide', async () => {
+        mk.disabled = true;
+        await net.createParty();
+        this.friendsKey = '';
+        this.renderSocial();
+      });
+      mk.disabled = !!net.search;
+      ps.appendChild(mk);
+    } else {
+      for (const m of p.members) {
+        const sub = (m.leader ? 'Leader · ' : '') + (m.status === 'match' ? 'In a match' : 'In the menu');
+        const kick = p.isLeader && !m.me ? button('Remove', 'ghost', () => net.kick(m.peer), `Remove ${m.name} from the party`) : null;
+        ps.appendChild(row(m.color, m.me ? `${m.name} (you)` : m.name, sub, kick));
+      }
+      if (link && !net.search) {
+        ps.appendChild(el('p', 'fr-note', 'Send this link to friends. Opening it brings them into your party.'));
+        const box = el('div', 'on-link');
+        const input = el('input');
+        input.type = 'text';
+        input.readOnly = true;
+        input.value = link;
+        input.setAttribute('aria-label', 'Party link');
+        input.addEventListener('focus', () => input.select());
+        const copy = button(this.copiedLink === link ? 'Copied!' : 'Copy', 'primary', async () => {
+          let ok = false;
+          try {
+            await navigator.clipboard.writeText(link);
+            ok = true;
+          } catch {
+            input.focus();
+            input.select();
+          }
+          if (ok) {
+            this.copiedLink = link;
+            this.toast('Party link copied');
+            this.friendsKey = '';
+            this.renderOnline();
+          }
+        });
+        box.append(input, copy);
+        ps.appendChild(box);
+      }
+      ps.appendChild(button('Leave party', 'wide', () => (net.search ? this.onCancelSearch() : net.leaveParty())));
+    }
+
+    // Who's around
+    const inParty = new Set(p ? p.members.map((m) => m.uid) : []);
+    const others = online.filter((o) => !inParty.has(o.uid));
+    const os = section('Online now', others.length);
+    if (!others.length) os.appendChild(el('p', 'fr-note', 'Nobody else is around right now. Send a friend your party link!'));
+    const canInvite = (!p || p.isLeader) && !net.search && !(p && p.members.length >= 4);
+    for (const o of others.slice(0, 40)) {
+      const sub = `${rankOf(o.rp).name} · ${o.status === 'match' ? 'In a match' : o.search ? 'Looking for a match' : o.partySize > 1 ? `In a party of ${o.partySize}` : 'In the menu'}`;
+      const inv = button('Invite', '', () => net.invite(o.uid), `Invite ${o.name} to your party`);
+      inv.disabled = !canInvite || o.status === 'match';
+      os.appendChild(row(o.color, o.name, sub, inv));
+    }
+    body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name and colour. Use a nickname, not your real name.'));
   }
 
   setMuted(m) {

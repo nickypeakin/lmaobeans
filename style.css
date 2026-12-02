@@ -1833,6 +1833,88 @@ body[data-input='touch'] #spectate {
   color: #6a5b98;
 }
 
+.party-strip.searching {
+  background: linear-gradient(100deg, #f3efff 0%, #fff6cf 50%, #f3efff 100%);
+  background-size: 220% 100%;
+  animation: search-sheen 2.4s linear infinite;
+}
+
+@keyframes search-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .party-strip.searching {
+    animation: none;
+  }
+}
+
+/* Website: the Online panel */
+.on-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f7f4ff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #4a3d78;
+}
+
+.on-light {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 0.3em;
+  border-radius: 50%;
+  background: #b9b0d6;
+}
+
+.on-online .on-light {
+  background: #2fd38a;
+  box-shadow: 0 0 0 3px rgba(75, 227, 161, 0.35);
+}
+
+.on-connecting .on-light {
+  background: #ffc531;
+}
+
+.on-offline .on-light {
+  background: #ff5f7e;
+}
+
+.on-acts {
+  display: flex;
+  justify-content: flex-end;
+  margin: 6px 0 2px;
+}
+
+.on-link {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.on-link input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 2px solid #e2dbff;
+  border-radius: 12px;
+  background: #fff;
+  color: #4a3d78;
+  font: 600 0.85rem/1.2 inherit;
+  font-family: inherit;
+}
+
 #play-btn:disabled {
   filter: saturate(0.4);
   opacity: 0.8;

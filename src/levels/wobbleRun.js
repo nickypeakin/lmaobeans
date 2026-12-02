@@ -328,10 +328,18 @@ export class WobbleRun extends Level {
     // ---------------- Checkpoints, waypoints, spawns
     this.checkpoints = [
       { z: -100, spawn: [0, 1, 1], w: 7, d: 3, wp: 0 },
+      // Between two spinners, out at the edge where neither bar reaches (left or right).
+      { z: 18.5, spawn: [7.8, 1, 19], w: 0.3, d: 0.2, wp: 1, mirror: true },
+      { z: 28.5, spawn: [7.8, 1, 29], w: 0.3, d: 0.2, wp: 1, mirror: true },
       { z: 41.5, spawn: [0, 1, 44], w: 3.5, d: 1.5, wp: 1 },
+      { z: 55.5, spawn: [0, 1, 55.75], w: 2, d: 0.4, wp: 2 },
       { z: 97.5, spawn: [0, 1, 99.5], w: 6, d: 1.5, wp: 6 },
+      // Halfway up Boulder Hill, between two boulder lanes.
+      { z: 116.5, spawn: [2.5, 4.2, 117], w: 0.3, d: 0.4, wp: 7, mirror: true },
       { z: 131.5, spawn: [0, 7, 139], w: 6, d: 0.8, wp: 8 },
+      { z: 144.5, spawn: [-1.5, 6.8, 145.4], w: 1, d: 1, wp: 10 },
       { z: 167.5, spawn: [0, 7, 169.2], w: 5, d: 0.6, wp: 12 },
+      { z: 186.5, spawn: [0, 5.7, 187.5], w: 5, d: 0.4, wp: 16 },
     ];
     this.waypoints = [
       { x: 0, z: 7, w: 7 },

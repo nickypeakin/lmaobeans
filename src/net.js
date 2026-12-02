@@ -1,9 +1,11 @@
 import { HATS, COLORS } from './names.js';
+import { openRelay, localUid, BROKERS } from './relay.js';
 
 /**
- * Playing with other people. Uses Claude's live room (who has the game open right
- * now) and the artifact database (friend lists). Outside Claude none of this is
- * available and the game stays single-player.
+ * Playing with other people. Inside Claude it uses Claude's live room (who has the
+ * game open right now) and the artifact database (friend lists). On the website it
+ * uses a free public relay instead (src/relay.js): no friend lists there, but Quick
+ * Play matches you with whoever else pressed Play, and party links bring friends in.
  *
  * - The lobby room holds everyone with the game open; presence says who's online.
  * - Friends are mutual adds: each player keeps one public `social/<id>` document
@@ -13,6 +15,9 @@ import { HATS, COLORS } from './names.js';
  */
 
 export const PARTY_MAX = 4;
+const SEARCH_MIN = 8000; // ms Quick Play looks for players before starting
+const SEARCH_MAX = 15000; // ms at most, however many keep arriving
+const CODE_RE = /^[a-z0-9]{10}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Text another player sent us: no control characters, short. */
@@ -48,6 +53,11 @@ export class Net {
     this.db = null;
     this.uid = null;
     this.ready = false; // connected to the room with an identity
+    this.mode = null; // 'claude' | 'relay' once connecting
+    this.relay = null;
+    this.relayState = 'off'; // relay: connecting | online | offline | off
+    this.search = null; // Quick Play: {phase: 'lead' | 'joined', t, ...}
+    this.searchAt = 0;
     this.myPeer = null;
     this.listeners = [];
 
@@ -84,32 +94,133 @@ export class Net {
     if (!c || typeof c.use !== 'function') {
       await new Promise((r) => setTimeout(r, 1500));
       c = globalThis.claude;
-      if (!c || typeof c.use !== 'function') return;
+      if (!c || typeof c.use !== 'function') {
+        if (Net.relayWanted()) {
+          this.mode = 'relay';
+          if (this.g.settings.online !== false) this.connectRelay();
+          else this.changed();
+        }
+        return;
+      }
     }
+    this.mode = 'claude';
     try {
       const [room, user, db] = await Promise.all([c.use('room'), c.use('user'), c.use('db')]);
       if (!room || !user) return;
       const uid = await withTimeout(user.id(), 10000);
       if (!uid) return;
-      this.room = room;
       this.db = db;
       this.uid = uid;
-      room.onPeers(
-        (ch) => {
-          const me = ch.peers.find((p) => p.sameTab);
-          if (me) this.myPeer = me.peer;
-          this.changed();
-        },
-        () => this.changed(),
-      );
-      room.on('invite', (m) => this.onInvite(m));
-      this.ready = true;
-      this.pushPresence();
+      this.attachLobby(room);
       if (db) this.loadSocial();
-      this.changed();
     } catch (err) {
       console.warn('Online play unavailable', err);
     }
+  }
+
+  attachLobby(room) {
+    this.room = room;
+    room.onPeers(
+      (ch) => {
+        const me = ch.peers.find((p) => p.sameTab);
+        if (me) this.myPeer = me.peer;
+        this.changed();
+      },
+      () => this.changed(),
+    );
+    room.on('invite', (m) => this.onInvite(m));
+    this.ready = true;
+    this.pushPresence();
+    this.changed();
+  }
+
+  /** The public relay is for the website (or a local copy opened with ?online). */
+  static relayWanted() {
+    const params = new URLSearchParams(location.search);
+    return location.hostname.endsWith('.github.io') || params.has('online') || params.has('relay');
+  }
+
+  /** Which brokers to try. ?relay= may point at a broker on this computer, for testing. */
+  static relayUrls() {
+    const r = new URLSearchParams(location.search).get('relay');
+    if (r && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[A-Za-z0-9_\/-]*)?$/.test(r)) return [r];
+    return BROKERS;
+  }
+
+  async connectRelay() {
+    if (this.relay || this.relayState === 'connecting') return;
+    this.relayState = 'connecting';
+    this.changed();
+    const res = await openRelay({
+      urls: Net.relayUrls(),
+      uid: localUid(),
+      onState: (st) => {
+        this.relayState = st;
+        this.changed();
+      },
+    });
+    if (this.g.settings.online === false) {
+      if (res) res.relay.stop();
+      this.relayState = 'off';
+      this.changed();
+      return;
+    }
+    if (!res) {
+      this.relayState = 'offline';
+      this.changed();
+      return;
+    }
+    this.relay = res.relay;
+    this.relayState = 'online';
+    this.uid = res.relay.uid;
+    this.myPeer = res.relay.peer;
+    this.db = null;
+    this.attachLobby(res.lobby);
+    this.joinFromLink();
+  }
+
+  /** Website: go online or offline (remembered in settings). */
+  setOnline(on) {
+    if (this.mode !== 'relay') return;
+    if (on) {
+      this.connectRelay();
+      return;
+    }
+    this.cancelSearch();
+    if (this.party) this.leaveParty();
+    if (this.relay) this.relay.stop();
+    this.relay = null;
+    this.room = null;
+    this.ready = false;
+    this.invites = [];
+    this.relayState = 'off';
+    this.changed();
+  }
+
+  /** Opened from a party link (?party=code): join that party. */
+  joinFromLink() {
+    const url = new URL(location.href);
+    const code = url.searchParams.get('party');
+    if (!code) return;
+    url.searchParams.delete('party');
+    try {
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch {
+      /* fine: the link stays in the address bar */
+    }
+    if (!CODE_RE.test(code) || this.party || this.g.state !== 'menu') return;
+    this.g.ui.toast("Joining your friend's party…");
+    this.joinParty(code, null, null, false, { link: true });
+  }
+
+  /** A link that brings someone straight into this party (website only). */
+  partyLink() {
+    if (!this.party) return '';
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('party', this.party.code);
+    return url.toString();
   }
 
   /** What everyone in the lobby room sees about this player. */
@@ -126,6 +237,9 @@ export class Net {
       st: this.status,
       pn: p ? p.members.length : 0,
     };
+    // Presence is a patch: say "not searching" with null, or the old search would linger.
+    const q = this.search;
+    body.q = q && q.phase === 'lead' && p && p.isLeader && p.members.length < PARTY_MAX ? [this.g.settings.mode === 'ranked' ? 1 : 0, q.q, p.code] : null;
     const key = JSON.stringify(body);
     if (key === this.presenceSent) return;
     this.presenceSent = key;
@@ -135,10 +249,15 @@ export class Net {
   /** Called every frame: timers that don't come with a room update. */
   tick() {
     const now = Date.now();
+    if (this.search && now >= this.searchAt) {
+      this.searchAt = now + 400;
+      this.stepSearch();
+    }
     if (now < this.checkAt) return;
     this.checkAt = now + 1000;
     if (this.party) this.refreshParty();
     this.pushPresence(); // name, colour or RP may have changed
+    if (this.search) this.changed(); // the search countdown
   }
 
   setStatus(st) {
@@ -168,6 +287,10 @@ export class Net {
         status: pr.st === 'match' ? 'match' : 'menu',
         partySize: num(pr.pn, 8),
         guest: p.guest,
+        search:
+          Array.isArray(pr.q) && pr.q.length === 3 && CODE_RE.test(String(pr.q[2]))
+            ? { mode: pr.q[0] === 1 ? 'ranked' : 'unranked', t: num(pr.q[1], 1e14), code: String(pr.q[2]) }
+            : null,
       });
     }
     return [...byUid.values()];
@@ -297,7 +420,7 @@ export class Net {
 
   /** Invite an online friend, starting a party first if needed. */
   async invite(uid) {
-    if (!this.ready || !this.isFriend(uid)) return;
+    if (!this.ready || !(this.isFriend(uid) || this.mode === 'relay')) return;
     if (!this.party) await this.createParty();
     const p = this.party;
     if (!p || !p.isLeader || p.members.length >= PARTY_MAX) return;
@@ -311,7 +434,8 @@ export class Net {
     const d = m.data;
     if (!d || typeof d !== 'object' || d.to !== this.uid || !isId(m.by) || m.isMe) return;
     if (!/^[a-z0-9]{10}$/.test(String(d.code))) return;
-    if (!this.isFriend(m.by)) return; // only friends can invite you
+    if (!this.isFriend(m.by) && this.mode !== 'relay') return; // in Claude, only friends can invite you
+    if (this.search) return; // busy finding a Quick Play match
     if (this.party && this.party.code === d.code) return;
     const from = this.onlinePlayers().find((p) => p.uid === m.by);
     const fr = this.incoming.find((x) => x.uid === m.by);
@@ -353,7 +477,11 @@ export class Net {
     await this.joinParty(randomCode(), null, this.uid);
   }
 
-  async joinParty(code, leaderPeer, leaderUid) {
+  /**
+   * Join (or, as leader, open) the party room for `code`. A link join doesn't know the
+   * leader yet: it finds them by their presence.
+   */
+  async joinParty(code, leaderPeer, leaderUid, lead = !leaderPeer, opts = {}) {
     if (!this.room) return;
     let pr;
     try {
@@ -363,13 +491,16 @@ export class Net {
       this.g.ui.toast("Couldn't join the party");
       return;
     }
-    const isLeader = !leaderPeer;
+    const isLeader = lead;
     const party = {
       code,
       room: pr,
       isLeader,
-      leaderPeer: leaderPeer || this.myPeer,
+      leaderPeer: leaderPeer || (isLeader ? this.myPeer : null),
       leaderUid,
+      open: this.mode === 'relay', // website parties take anyone who has the code (link, Quick Play, invite)
+      link: !!opts.link,
+      quick: !!opts.quick,
       invited: new Set(),
       kicked: new Set(), // uids the leader removed
       accepted: isLeader ? [this.myPeer] : [],
@@ -432,14 +563,22 @@ export class Net {
       for (const x of peers) {
         if (acc.length >= PARTY_MAX) break;
         if (acc.includes(x.peer) || x.kind !== 'viewer' || !isId(x.by) || p.kicked.has(x.by)) continue;
-        if (p.invited.has(x.by) || this.isFriend(x.by)) acc.push(x.peer);
+        if (p.open || p.invited.has(x.by) || this.isFriend(x.by)) acc.push(x.peer);
       }
       const changed = acc.join() !== p.accepted.join();
       p.accepted = acc;
       if (changed) this.pushPartyPresence();
     } else {
       const now = Date.now();
-      const lead = peers.find((x) => x.peer === p.leaderPeer);
+      let lead = p.leaderPeer ? peers.find((x) => x.peer === p.leaderPeer) : null;
+      if (!p.leaderPeer) {
+        // Joined from a link: the leader is whoever says so.
+        lead = peers.find((x) => !x.sameTab && x.presence && x.presence.lead === 1 && isId(x.by)) || null;
+        if (lead) {
+          p.leaderPeer = lead.peer;
+          p.leaderUid = lead.by;
+        }
+      }
       const pr = lead ? lead.presence || {} : null;
       if (pr) {
         p.accepted = Array.isArray(pr.pm) ? pr.pm.filter((x) => typeof x === 'string').slice(0, PARTY_MAX) : [];
@@ -454,6 +593,7 @@ export class Net {
         if (!p.missingSince) p.missingSince = now;
         const grace = p.wasIn ? 4000 : 7000;
         if (now - p.missingSince > grace) {
+          if (!lead && p.link && !p.wasIn) return this.partyLost("Nobody's in that party any more. Ask your friend for a new link.");
           if (!lead) return this.partyLost('The party leader left, so the party ended.');
           return this.partyLost(p.wasIn ? 'You were removed from the party.' : 'That party is full.');
         }
@@ -514,7 +654,128 @@ export class Net {
     p.room.leave().catch(() => {});
     this.pushPresence();
     this.changed();
+    // A Quick Play match that fell through: keep looking instead of complaining.
+    if (this.search && this.g.state === 'menu') msg = null;
     if (this.g.onPartyLeft) this.g.onPartyLeft(msg);
+  }
+
+  // ------------------------------------------------------------------ Quick Play (website)
+
+  canQuickPlay() {
+    return this.mode === 'relay' && this.ready && this.relayState === 'online' && !this.party && !this.search;
+  }
+
+  /** Look for other players who pressed Play: open a party and say we're searching. */
+  async startSearch(queuedAt = Date.now()) {
+    if (this.party) return false;
+    // q: our place in the queue (kept if a match falls through); t: when this round of looking began.
+    this.search = { phase: 'lead', q: queuedAt, t: Date.now(), size: 1, lastJoin: 0, joinedAt: 0, leaderMatchAt: 0 };
+    await this.joinParty(randomCode(), null, this.uid, true, { quick: true });
+    if (!this.party) {
+      this.search = null;
+      return false;
+    }
+    this.pushPresence();
+    this.changed();
+    return true;
+  }
+
+  /** Stop looking (the party, if any, stays). */
+  endSearch() {
+    if (!this.search) return;
+    this.search = null;
+    this.pushPresence();
+    this.changed();
+  }
+
+  /** Stop looking and leave the Quick Play party. */
+  cancelSearch() {
+    if (!this.search) return;
+    this.search = null;
+    if (this.party && this.party.quick) this.leaveParty();
+    this.pushPresence();
+    this.changed();
+  }
+
+  /** Seconds until a searching leader starts, for the menu. */
+  searchLeft() {
+    const s = this.search;
+    if (!s || s.phase !== 'lead') return 0;
+    return Math.max(0, Math.ceil((s.t + SEARCH_MIN - Date.now()) / 1000));
+  }
+
+  /**
+   * Quick Play, a few times a second. Everyone searching in the same mode lines up by
+   * when they started: the earliest hosts, the others join their party. The host
+   * starts once the party is full, or after a few seconds of looking.
+   */
+  stepSearch() {
+    const s = this.search;
+    if (!s) return;
+    const now = Date.now();
+    if (this.g.state !== 'menu') {
+      this.endSearch();
+      return;
+    }
+    const p = this.party;
+    if (!p) {
+      // The party we joined fell through: look again (keeping our place in the queue).
+      this.search = null;
+      this.startSearch(s.q);
+      return;
+    }
+    if (s.phase === 'lead') {
+      if (p.members.length <= 1) {
+        const mode = this.g.settings.mode === 'ranked' ? 'ranked' : 'unranked';
+        const mine = [s.q, this.myPeer];
+        let best = null;
+        for (const o of this.onlinePlayers()) {
+          if (!o.search || o.search.mode !== mode || o.peer === this.myPeer) continue;
+          const k = [o.search.t, o.peer];
+          if (k[0] < mine[0] || (k[0] === mine[0] && k[1] < mine[1])) {
+            if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && k[1] < best.k[1])) best = { o, k };
+          }
+        }
+        if (best) {
+          // Someone was here first: join their party.
+          const o = best.o;
+          s.phase = 'joined';
+          s.joinedAt = now;
+          const old = p;
+          this.party = null;
+          old.room.leave().catch(() => {});
+          this.joinParty(o.search.code, o.peer, o.uid, false, { quick: true });
+          this.pushPresence();
+          this.changed();
+          return;
+        }
+      }
+      if (p.members.length > s.size) {
+        s.lastJoin = now;
+        this.g.sound.pop(0.8);
+      }
+      s.size = p.members.length;
+      const waited = now - s.t;
+      const full = p.members.length >= PARTY_MAX;
+      const settled = p.members.length <= 1 || now - s.lastJoin > 1500;
+      if (full || (waited >= SEARCH_MIN && settled) || waited >= SEARCH_MAX) {
+        this.endSearch();
+        this.g.onSearchDone();
+      }
+      return;
+    }
+    // Joined someone's party: their game starts the match and takes us along.
+    const lead = p.members.find((m) => m.leader);
+    if (lead && lead.status === 'match') {
+      if (!s.leaderMatchAt) s.leaderMatchAt = now;
+    } else s.leaderMatchAt = 0;
+    const missed = s.leaderMatchAt && now - s.leaderMatchAt > 4000; // they started without us
+    if (missed || now - s.joinedAt > SEARCH_MAX + 10000) {
+      this.party = null;
+      p.room.leave().catch(() => {});
+      this.search = null;
+      this.startSearch(s.q);
+    }
   }
 
   kick(peer) {

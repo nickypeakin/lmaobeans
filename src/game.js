@@ -173,6 +173,8 @@ export class Game {
         this.sound.pop(0.5);
       },
       onPlay: () => this.enterLobby(),
+      onOnline: (on) => this.setOnline(on),
+      onCancelSearch: () => this.net.cancelSearch(),
       net: this.net,
     });
     this.ranked.setProfile(this.settings);
@@ -416,7 +418,22 @@ export class Game {
 
   /** The pre-game lobby: run around while the other players drop in, then the tournament starts. */
   enterLobby() {
-    const party = this.net.party;
+    const net = this.net;
+    if (net.search && net.search.phase === 'lead') net.endSearch(); // Play pressed while looking: start now
+    else if (net.canQuickPlay() && !this.practice) {
+      // Website Quick Play: look for other players for a few seconds first.
+      this.sound.init();
+      this.sound.pop(0.6);
+      if (this.state !== 'menu') this.enterMenu();
+      net.startSearch();
+      this.netDirty = true;
+      return;
+    }
+    let party = net.party;
+    if (party && party.quick && party.isLeader && party.members.length < 2) {
+      net.leaveParty(); // nobody turned up: play with bots
+      party = null;
+    }
     if (party && !party.isLeader) {
       // Party members queue with their leader: the leader's Play starts it for everyone.
       const lead = party.members.find((m) => m.leader);
@@ -440,8 +457,22 @@ export class Game {
     this.setupLobby(ranked);
   }
 
+  /** Quick Play found its players (or ran out of time): start. */
+  onSearchDone() {
+    if (this.state !== 'menu') return;
+    this.enterLobby();
+  }
+
+  /** Website: online play on or off. */
+  setOnline(on) {
+    this.settings.online = !!on;
+    saveSettings(this.settings);
+    this.net.setOnline(!!on);
+  }
+
   /** Party member: the leader started a match that includes us. */
   enterPartyMatch(hs) {
+    this.net.endSearch();
     const party = this.net.party;
     if (!party || !hs || !Array.isArray(hs.ro)) return;
     const roster = hs.ro.slice(0, 4).map((a) => ({
@@ -937,9 +968,7 @@ export class Game {
         continue;
       }
       if (L.type !== 'survival' && !c.finished) {
-        for (let i = c.checkpoint + 1; i < L.checkpoints.length; i++) {
-          if (c.pos.z > L.checkpoints[i].z && c.grounded) c.checkpoint = i;
-        }
+        this.passCheckpoints(c);
         if (L.isFinished(c)) this.onFinish(c);
       }
     }
@@ -969,19 +998,27 @@ export class Game {
       if (L.type !== 'survival') this.respawn(c);
       return;
     }
-    if (L.type !== 'survival' && !c.finished) {
-      for (let i = c.checkpoint + 1; i < L.checkpoints.length; i++) {
-        if (c.pos.z > L.checkpoints[i].z && c.grounded) c.checkpoint = i;
-      }
+    if (L.type !== 'survival' && !c.finished) this.passCheckpoints(c);
+  }
+
+  /** Move a peanut's checkpoint on once it stands past the next one, and tell the player. */
+  passCheckpoints(c) {
+    const cps = this.level.checkpoints;
+    if (!c.grounded) return;
+    const was = c.checkpoint;
+    for (let i = c.checkpoint + 1; i < cps.length; i++) if (c.pos.z > cps[i].z) c.checkpoint = i;
+    if (c.checkpoint > was && c.isPlayer) {
+      this.ui.feed(`Checkpoint! ${c.checkpoint} of ${cps.length - 1}`, '#3ec6ff', 'me good');
+      this.sound.checkpoint();
     }
   }
 
   respawn(c) {
     const cp = this.level.checkpoints[c.checkpoint] || this.level.checkpoints[0];
-    c.place(cp.spawn[0] + rand(-cp.w, cp.w), cp.spawn[1], cp.spawn[2] + rand(-cp.d, cp.d), 0);
+    const side = cp.mirror && rand(0, 1) < 0.5 ? -1 : 1; // mirror: either side of the course
+    c.place(side * cp.spawn[0] + rand(-cp.w, cp.w), cp.spawn[1], cp.spawn[2] + rand(-cp.d, cp.d), 0);
     c.invuln = 1.3;
     if (c.brain) c.brain.onRespawn();
-    this.particles.emit('puff', c.pos, 10, { speed: 3, up: 2, life: [0.3, 0.6], size: [0.3, 0.5], colors: ['#ffffff', '#ffe3f1'], gravity: 0, drag: 3 });
     if (c.isPlayer) {
       this.sound.pop();
       this.sound.splash(0.5);
@@ -1207,6 +1244,7 @@ export class Game {
   startPractice(id) {
     const slot = ROUNDS.findIndex((s) => s.maps.some((M) => mapId(M) === id));
     if (slot < 0 || this.sync) return;
+    this.net.cancelSearch();
     if (this.net.party && this.net.party.members.length > 1) return;
     this.abandonMatch();
     this.practice = { id, M: ROUNDS[slot].maps.find((M) => mapId(M) === id) };

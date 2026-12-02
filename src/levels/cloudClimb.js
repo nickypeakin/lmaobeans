@@ -250,6 +250,7 @@ export class CloudClimb extends Level {
     this.checkpoints = [
       { z: -100, spawn: [0, 1, 2], w: 6, d: 3, wp: 0 },
       { z: 34.5, spawn: [0, 1, 36], w: 5, d: 1, wp: 1 },
+      { z: 42.5, spawn: [0, 5, 44.5], w: 4, d: 1, wp: 3 },
       { z: 51.5, spawn: [0, 9, 53.5], w: 4, d: 1, wp: 5 },
       { z: 60.5, spawn: [0, 13, 63], w: 4, d: 1, wp: 7 },
       { z: 90.5, spawn: [0, 13, 93], w: 6, d: 1, wp: 8 + this.snaps.length },
