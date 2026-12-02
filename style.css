@@ -270,6 +270,224 @@ kbd {
   margin: 6px 0 0;
 }
 
+/* ------------------------------------------------------------ mode picker & ranked */
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 8px 9px;
+  border: 3px solid #e6e0fa;
+  border-radius: 18px;
+  background: #faf8ff;
+  color: var(--ink);
+  text-align: center;
+  transition: transform 0.1s, border-color 0.15s, background 0.15s;
+}
+
+.mode-card:hover {
+  transform: translateY(-1px);
+}
+
+.mode-card.on {
+  border-color: var(--purple);
+  background: #efeaff;
+  box-shadow: 0 4px 0 rgba(123, 92, 255, 0.25);
+}
+
+.mode-card:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.mode-icon {
+  display: block;
+  height: 36px;
+}
+
+.mode-title {
+  font-size: 1.1rem;
+}
+
+.mode-line {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mode-line.dim,
+.dim {
+  color: #8a7cb8;
+}
+
+.rk-bar {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #e6e0fa;
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.rk-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--purple);
+}
+
+.badge {
+  display: block;
+  filter: drop-shadow(0 2px 0 rgba(42, 31, 77, 0.18));
+}
+
+.rk-table {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.rk-trow {
+  display: grid;
+  grid-template-columns: 26px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-trow .dim {
+  min-width: 5.2em;
+  text-align: right;
+}
+
+#ranked-how p {
+  line-height: 1.45;
+}
+
+#topbar > #rank-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+}
+
+#pause-note {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #6a5b98;
+}
+
+#res-ranked {
+  margin: -6px auto 20px;
+  max-width: 400px;
+  text-align: left;
+}
+
+.rk-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 2px;
+  font-weight: 600;
+  border-bottom: 2px dashed #ece7fb;
+}
+
+.rk-row b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-row .pos {
+  color: #19a06c;
+}
+
+.rk-row .neg {
+  color: #e8435f;
+}
+
+.rk-row.total {
+  border-bottom: 0;
+  font-size: 1.08rem;
+}
+
+.rk-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #f4f1ff;
+}
+
+.rk-badge {
+  flex: none;
+}
+
+.rk-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.rk-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.rk-num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-head .rk-bar {
+  height: 10px;
+  background: #ddd5f7;
+}
+
+.rk-next {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #7a6aa8;
+}
+
+.rk-flag {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.rk-flag.up {
+  background: #d9f8e9;
+  color: #11845a;
+}
+
+.rk-flag.down {
+  background: #ffe1e6;
+  color: #c4304c;
+}
+
+.rk-lines {
+  margin-top: 8px;
+}
+
+.rk-note {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #8a7cb8;
+  text-align: center;
+}
+
 /* ------------------------------------------------------------ HUD */
 
 #hud {
@@ -285,8 +503,11 @@ kbd {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 10px;
+  width: max-content;
   max-width: calc(100vw - 130px);
 }
 

@@ -15,7 +15,8 @@ export const COLORS = [
 
 export const HATS = ['none', 'party', 'propeller', 'tophat', 'leaf', 'horns', 'bow', 'antenna'];
 
-export function makeBots(n, takenNames = []) {
+/** `level` toughens the field for ranked play: 0 = Bronze/unranked … 5 = Master. */
+export function makeBots(n, takenNames = [], level = 0) {
   const names = shuffle(NAMES.filter((x) => !takenNames.includes(x)));
   const bots = [];
   for (let i = 0; i < n; i++) {
@@ -25,8 +26,8 @@ export function makeBots(n, takenNames = []) {
       accent: pick(COLORS),
       hat: Math.random() < 0.2 ? 'none' : pick(HATS),
       isPlayer: false,
-      skill: rand(0.25, 0.95),
-      speed: rand(6.7, 7.45),
+      skill: Math.min(0.98, rand(0.25 + level * 0.07, 0.95 + level * 0.006)),
+      speed: rand(6.7, 7.45) + level * 0.04,
       out: false,
     });
   }

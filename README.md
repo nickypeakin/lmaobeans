@@ -44,6 +44,42 @@ Tips:
 - Diving into another banana knocks them over.
 - You can stand on other players' heads.
 
+## Ranked and Unranked
+
+Pick a mode on the main menu before you play.
+
+- **Unranked**: just for fun. Nothing is at stake.
+- **Ranked**: climb from Bronze to Master with RP (ranked points). Master is the top rank.
+
+Every ranked match costs an entry fee, so your match RP starts negative. Each round then pays out RP for how well you did.
+
+| Tier | Starts at | Entry cost |
+| --- | --- | --- |
+| Bronze | 0 RP | −8 |
+| Silver | 400 RP | −15 |
+| Gold | 1,000 RP | −24 |
+| Platinum | 1,800 RP | −32 |
+| Diamond | 2,800 RP | −42 |
+| Master | 4,000 RP | −52 |
+
+| Round | RP |
+| --- | --- |
+| Wobble Run | Qualify +15, plus +15 / +12 / +10 for 1st / 2nd / 3rd, +6 for top 5, +3 for top 10. Miss the cut: +1 per checkpoint reached. |
+| Meteor Mayhem | Survive +25, or +2 for each player you outlasted. |
+| Summit Star | Grab the Golden Star +80, or +10 for making the final. |
+
+How ranks work:
+- Bronze to Diamond each have four divisions, IV to I.
+- You can drop a division but never a whole tier.
+- Rivals get tougher as you climb.
+- RP is applied as you earn it, so quitting mid-match keeps the entry cost and whatever you've earned so far.
+
+Where your rank is saved:
+- Played inside Claude, your rank is saved privately to your Claude account.
+- Anywhere else, it's saved in your browser.
+
+The rules and numbers live in `src/ranked.js`.
+
 ## The lobby
 
 After you hit **Play** you land in the lobby, a plaza where you can run around while the other players drop in. Climb the cake in the middle, use the bounce pads (one launches you onto the lookout tower) and practise jumping the spinner. When all 24 players are in, a short countdown starts Round 1. Press **Enter** to skip the wait.
@@ -74,6 +110,7 @@ src/
   particles.js        instanced puffs, sparks and confetti
   env.js              sky, clouds, goo sea and decorations
   materials.js        shared materials and canvas-generated textures
+  ranked.js           ranked tiers, RP rules, badges and saving
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
@@ -93,7 +130,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=5`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=6`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 

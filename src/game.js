@@ -8,6 +8,7 @@ import { Brain } from './ai.js';
 import { UI } from './ui.js';
 import { updateEnvironment } from './env.js';
 import { makeBots, COLORS } from './names.js';
+import { RankedStore, rankOf, raceRP, RP, fmtRP } from './ranked.js';
 import { MenuStage } from './levels/menuStage.js';
 import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
@@ -25,7 +26,7 @@ const TOTAL_PLAYERS = 24;
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {
-  const def = { name: 'You', color: '#ffd23f', hat: 'party', muted: false };
+  const def = { name: 'You', color: '#ffd23f', hat: 'party', muted: false, mode: 'ranked' };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
@@ -101,6 +102,8 @@ export class Game {
     this.spectateAt = null;
     this.autoNext = null;
     this.ignoreUnlock = false;
+    this.ranked = new RankedStore();
+    this.match = null; // the ranked match in progress, if any
 
     this.ui.buildMenu(this.settings, {
       onChange: (s) => {
@@ -108,7 +111,19 @@ export class Game {
         saveSettings(s);
         this.refreshPreview();
       },
+      onMode: (m) => {
+        this.settings.mode = m;
+        saveSettings(this.settings);
+        this.refreshModes();
+        this.sound.init();
+        this.sound.pop(0.5);
+      },
       onPlay: () => this.enterLobby(),
+    });
+    this.refreshModes();
+    this.ranked.onChange(() => {
+      this.refreshModes();
+      this.updateRankPill();
     });
     this.input.onUnlock = () => {
       if (this.ignoreUnlock) {
@@ -186,6 +201,7 @@ export class Game {
   }
 
   enterMenu() {
+    this.abandonMatch();
     this.paused = false;
     this.ui.hide('pause');
     this.ui.hide('results');
@@ -210,6 +226,10 @@ export class Game {
       c.brain = new Brain(c, this.level, 'menu');
     });
     this.ui.show('menu');
+  }
+
+  refreshModes() {
+    this.ui.renderModes(this.settings.mode, this.ranked.rank);
   }
 
   refreshPreview() {
@@ -247,11 +267,14 @@ export class Game {
     this.ui.hideIntro();
     this.ui.clearFeed();
     this.ui.spectate(null);
+    this.abandonMatch();
     this.setLevel(new Lobby(this));
     const L = this.level;
     const player = this.playerParticipant();
+    this.lobbyRanked = this.settings.mode === 'ranked';
+    const rank = this.ranked.rank;
     this.participants = [player];
-    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name]);
+    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyRanked ? rank.ti : 0);
     this.playerChar = this.makeChar(player);
     this.playerChar.place(0, 0.6, 12.4, Math.PI);
     if (this.auto) this.playerChar.brain = new Brain(this.playerChar, L, 'lobby');
@@ -265,7 +288,12 @@ export class Game {
     this.stateTime = 0;
     this.ui.setHud(true);
     this.ui.hint(true);
-    this.ui.lobbyMsg('Explore while players join · press Enter to start now');
+    this.ui.lobbyMsg(
+      this.lobbyRanked
+        ? `Ranked · ${rank.name} · Entry ${fmtRP(-rank.entry)} RP · press Enter to start now`
+        : 'Unranked · explore while players join · press Enter to start now',
+    );
+    this.updateRankPill();
     this.input.wantLock = true;
     this.cam.snap(this.playerChar.pos, Math.PI);
     this.cam.pitch = 0.3;
@@ -329,20 +357,23 @@ export class Game {
 
   updateLobbyHud() {
     const timer = this.lobbyCountdown === null ? 'Waiting' : formatTime(this.lobbyCountdown);
-    this.ui.setTop('Lobby', `Players ${this.participants.length} / ${TOTAL_PLAYERS}`, timer);
+    this.ui.setTop(this.lobbyRanked ? 'Ranked lobby' : 'Unranked lobby', `Players ${this.participants.length} / ${TOTAL_PLAYERS}`, timer);
   }
 
   startTournament() {
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
+    const ranked = this.state === 'lobby' ? this.lobbyRanked : this.settings.mode === 'ranked';
     if (this.state === 'lobby' && this.participants.length === TOTAL_PLAYERS) {
       for (const p of this.participants) p.out = false;
     } else {
       const player = this.playerParticipant();
-      this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name])];
+      this.participants = [player, ...makeBots(TOTAL_PLAYERS - 1, [player.name], ranked ? this.ranked.rank.ti : 0)];
     }
     this.ui.lobbyMsg(null);
+    this.match = null;
+    if (ranked) this.beginMatch();
     this.round = 0;
     this.ui.hide('menu');
     this.ui.hide('results');
@@ -378,6 +409,7 @@ export class Game {
     this.spectateTarget = null;
     this.spectateAt = null;
     this.qualifiedCount = 0;
+    this.outCount = 0;
     this.roundQualified = [];
     this.lastCount = 0;
     this.state = 'intro';
@@ -416,6 +448,7 @@ export class Game {
     this.ui.hint(this.round === 0 && !this.spectating);
     this.hintTimer = 9;
     if (this.spectating) this.ui.spectate(this.focusTarget()?.name);
+    this.updateRankPill();
     this.updateHud();
   }
 
@@ -630,7 +663,9 @@ export class Game {
     this.ui.feed(`${c.name} qualified!`, c.color, c.isPlayer ? 'me good' : 'good');
     this.particles.confettiBurst(c.pos, c.isPlayer ? 90 : 25);
     if (c.isPlayer) {
-      this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${this.qualifiedCount}` });
+      const place = this.qualifiedCount;
+      const gain = this.rankedAward(`Qualified #${place}`, raceRP(place));
+      this.ui.big('QUALIFIED!', { cls: 'good', dur: 2.4, sub: `You finished #${place}` + (this.match ? ` · ${fmtRP(gain)} RP` : '') });
       this.sound.qualify();
       // Hand the player's wobbler to a bot brain so it celebrates on its own,
       // then switch the camera over to the racers still on the course.
@@ -641,9 +676,11 @@ export class Game {
 
   eliminate(c) {
     c.eliminated = true;
+    const outlasted = this.outCount++;
     this.ui.feed(`${c.name} is out!`, c.color, c.isPlayer ? 'me bad' : 'bad');
     if (c.isPlayer) {
-      this.ui.big('ELIMINATED', { cls: 'bad', dur: 2.6, sub: 'Better luck next time!' });
+      const gain = this.rankedAward(`Outlasted ${outlasted} player${outlasted === 1 ? '' : 's'}`, outlasted * RP.outlast);
+      this.ui.big('ELIMINATED', { cls: 'bad', dur: 2.6, sub: this.match ? `You outlasted ${outlasted} · ${fmtRP(gain)} RP` : 'Better luck next time!' });
       this.sound.eliminated();
       this.spectateAt = this.stateTime + 2.6;
     }
@@ -683,6 +720,7 @@ export class Game {
       c.participant.out = true;
       if (!c.eliminated) c.frozen = true;
     }
+    this.rankedRoundEnd();
     const pc = this.playerChar;
     if (pc && pc.eliminated) {
       // Don't leave the camera staring into the goo.
@@ -729,6 +767,7 @@ export class Game {
             ? 'So close! Give it another go.'
             : 'What a show!',
         list: champ ? [{ name: champ.name, color: champ.color, isPlayer: champ.isPlayer }] : [],
+        ranked: this.rankedResults(),
         buttons: [
           { label: 'Play again', primary: true, action: () => this.enterLobby() },
           { label: 'Main menu', action: () => this.enterMenu() },
@@ -752,13 +791,14 @@ export class Game {
       cls: pc ? (playerIn ? 'good' : 'bad') : '',
       sub,
       list,
+      ranked: this.rankedResults(),
       buttons,
     });
     this.autoNext = buttons.some((b) => b.auto) ? (this.auto ? 1.5 : 10) : null;
   }
 
   nextRound() {
-    if (this.state !== 'results') return;
+    if (this.state !== 'results' || !ROUNDS[this.round + 1]) return;
     this.autoNext = null;
     this.ui.hide('results');
     this.round++;
@@ -769,6 +809,7 @@ export class Game {
     if (!['lobby', 'intro', 'countdown', 'play', 'roundEnd'].includes(this.state)) return;
     this.paused = !this.paused;
     this.ui.toggle('pause', this.paused);
+    this.ui.toggle('pause-note', !!(this.match && !this.match.done));
     if (this.paused) {
       this.ignoreUnlock = !!document.pointerLockElement;
       this.releaseLock();
@@ -787,6 +828,104 @@ export class Game {
       this.ignoreUnlock = true;
       document.exitPointerLock();
     }
+  }
+
+  // ------------------------------------------------------------------ ranked
+
+  /** Start a ranked match: pay the entry cost, so your match RP starts negative. */
+  beginMatch() {
+    const st = this.ranked;
+    const rank = st.rank;
+    st.startMatch();
+    this.match = { startRp: st.rec.rp, startRank: rank, floor: rank.tierFloor, lines: [], total: 0, done: false, shown: false };
+    this.addMatchLine(-1, 'Entry cost', rank.name, -rank.entry);
+  }
+
+  addMatchLine(round, stage, what, rp) {
+    const m = this.match;
+    m.lines.push({ round, stage, what, rp });
+    m.total += rp;
+    this.ranked.apply(rp, m.floor);
+    this.updateRankPill();
+  }
+
+  /** RP for something the player did this round. Returns the RP, or 0 outside ranked. */
+  rankedAward(what, rp) {
+    const m = this.match;
+    if (!m || m.done) return 0;
+    this.addMatchLine(this.round, this.level.name, what, rp);
+    return rp;
+  }
+
+  /** End-of-round RP, and wrap the match up once the player is out or it's over. */
+  rankedRoundEnd() {
+    const m = this.match;
+    if (!m || m.done) return;
+    const L = this.level;
+    const pc = this.playerChar;
+    if (pc) {
+      if (L.type === 'race' && !pc.finished) {
+        const cp = Math.max(0, pc.checkpoint);
+        this.rankedAward(cp ? `Missed the cut · ${cp} checkpoint${cp === 1 ? '' : 's'}` : 'Missed the cut', cp * RP.checkpoint);
+      } else if (L.type === 'survival' && !pc.eliminated) {
+        this.rankedAward('Survived', RP.survive);
+      } else if (L.type === 'final') {
+        if (this.winner === pc) this.rankedAward('Grabbed the Golden Star!', RP.win);
+        else this.rankedAward('Made the final', RP.finalist);
+      }
+    }
+    const remaining = this.participants.filter((p) => !p.out);
+    const isLast = L.type === 'final' || remaining.length <= 1 || this.round >= ROUNDS.length - 1;
+    const playerOut = !pc || pc.participant.out;
+    if (playerOut || isLast) this.finishMatch(!playerOut);
+  }
+
+  finishMatch(won) {
+    const m = this.match;
+    m.done = true;
+    if (won) this.ranked.addWin();
+    m.endRp = this.ranked.rec.rp;
+    m.endRank = rankOf(m.endRp);
+    const a = m.startRank;
+    const b = m.endRank;
+    m.promoted = b.ti > a.ti || (b.ti === a.ti && b.div > a.div);
+    m.demoted = b.ti < a.ti || (b.ti === a.ti && b.div < a.div);
+    this.updateRankPill();
+  }
+
+  /** Abandoning keeps whatever RP has already been applied (entry cost included). */
+  abandonMatch() {
+    if (this.match && !this.match.done) this.match.done = true;
+    this.match = null;
+  }
+
+  rankedResults() {
+    const m = this.match;
+    if (!m) return null;
+    if (m.done) {
+      if (m.shown) return null;
+      m.shown = true;
+      if (m.promoted) this.sound.win();
+      return {
+        kind: 'final',
+        lines: m.lines,
+        total: m.total,
+        from: m.startRp,
+        to: m.endRp,
+        promoted: m.promoted,
+        demoted: m.demoted,
+        protected: m.endRp - m.startRp > m.total,
+        where: this.ranked.where,
+      };
+    }
+    return { kind: 'round', lines: m.lines.filter((l) => l.round === this.round), total: m.total };
+  }
+
+  updateRankPill() {
+    const rank = this.ranked.rank;
+    if (this.state === 'lobby' && this.lobbyRanked) this.ui.rankPill(rank, `${rank.name} · ${rank.rp.toLocaleString('en-US')} RP`);
+    else if (this.match && this.state !== 'menu') this.ui.rankPill(rank, `Match RP ${fmtRP(this.match.total)}`, rank.name);
+    else this.ui.rankPill(null);
   }
 
   // ------------------------------------------------------------------ camera & presentation
