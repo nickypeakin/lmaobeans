@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="style.css?v=8" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -43,6 +43,7 @@
 
       <nav class="menu-nav" aria-label="Menu">
         <button class="nav-btn" data-panel="customize">Customise</button>
+        <button class="nav-btn" data-panel="friends">Friends<span id="friends-badge" class="nav-badge hidden"></span></button>
         <button class="nav-btn" data-panel="leaderboard">Leaderboard</button>
         <button class="nav-btn" data-panel="how">How to play</button>
         <button id="menu-mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
@@ -55,6 +56,7 @@
 
       <div class="play-box">
         <p id="kbm-note" class="kbm-note hidden">Wobble Rumble is played with a keyboard and mouse.</p>
+        <div id="party-strip" class="party-strip hidden" aria-label="Your party"></div>
         <div id="mode-cards" class="modes" role="radiogroup" aria-label="Game mode"></div>
         <button id="play-btn" class="btn primary big">Play</button>
       </div>
@@ -69,6 +71,11 @@
         <div id="color-swatches" class="swatches"></div>
         <div class="field-label">Hat</div>
         <div id="hat-buttons" class="chips"></div>
+      </aside>
+
+      <aside id="panel-friends" class="side-panel hidden" aria-label="Friends and party">
+        <header><h2>Friends</h2><button class="panel-close" aria-label="Close">✕</button></header>
+        <div id="fr-body" class="fr-body"></div>
       </aside>
 
       <aside id="panel-leaderboard" class="side-panel hidden" aria-label="Leaderboard">
@@ -97,6 +104,8 @@
       </aside>
     </div>
 
+    <div id="toasts" aria-live="polite"></div>
+
     <div id="intro" class="screen hidden">
       <div class="intro-card">
         <div id="intro-round"></div>
@@ -120,7 +129,7 @@
     <div id="pause" class="screen hidden">
       <div class="panel small">
         <h2>Paused</h2>
-        <p id="pause-note" class="hidden">Ranked match: leaving now keeps the RP you've earned so far (entry cost included) and counts as a loss for MMR.</p>
+        <p id="pause-note" class="hidden"></p>
         <button id="resume-btn" class="btn primary">Resume</button>
         <button id="sound-btn" class="btn">Sound: On</button>
         <button id="quit-btn" class="btn">Quit to menu</button>
@@ -133,27 +142,29 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=7",
-          "./src/ai.js": "./src/ai.js?v=7",
-          "./src/audio.js": "./src/audio.js?v=7",
-          "./src/camera.js": "./src/camera.js?v=7",
-          "./src/character.js": "./src/character.js?v=7",
-          "./src/env.js": "./src/env.js?v=7",
-          "./src/game.js": "./src/game.js?v=7",
-          "./src/input.js": "./src/input.js?v=7",
-          "./src/materials.js": "./src/materials.js?v=7",
-          "./src/names.js": "./src/names.js?v=7",
-          "./src/particles.js": "./src/particles.js?v=7",
-          "./src/physics.js": "./src/physics.js?v=7",
-          "./src/ranked.js": "./src/ranked.js?v=7",
-          "./src/ui.js": "./src/ui.js?v=7",
-          "./src/utils.js": "./src/utils.js?v=7",
-          "./src/levels/level.js": "./src/levels/level.js?v=7",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=7",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=7",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=7",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=7",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=7"
+          "./src/main.js": "./src/main.js?v=8",
+          "./src/ai.js": "./src/ai.js?v=8",
+          "./src/audio.js": "./src/audio.js?v=8",
+          "./src/camera.js": "./src/camera.js?v=8",
+          "./src/character.js": "./src/character.js?v=8",
+          "./src/env.js": "./src/env.js?v=8",
+          "./src/game.js": "./src/game.js?v=8",
+          "./src/input.js": "./src/input.js?v=8",
+          "./src/materials.js": "./src/materials.js?v=8",
+          "./src/names.js": "./src/names.js?v=8",
+          "./src/net.js": "./src/net.js?v=8",
+          "./src/netmatch.js": "./src/netmatch.js?v=8",
+          "./src/particles.js": "./src/particles.js?v=8",
+          "./src/physics.js": "./src/physics.js?v=8",
+          "./src/ranked.js": "./src/ranked.js?v=8",
+          "./src/ui.js": "./src/ui.js?v=8",
+          "./src/utils.js": "./src/utils.js?v=8",
+          "./src/levels/level.js": "./src/levels/level.js?v=8",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=8",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=8",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=8",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=8",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=8"
         }
       }
     </script>

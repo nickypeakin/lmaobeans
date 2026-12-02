@@ -50,6 +50,7 @@ The main menu is a lobby with your banana standing in the middle.
 
 - **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins.
 - **Customise**: change your name, colour and hat. Your banana updates as you go.
+- **Friends**: your party, friend requests, friends and who's online right now.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
 - **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
@@ -57,6 +58,17 @@ The main menu is a lobby with your banana standing in the middle.
 ### Leaderboard
 
 The leaderboard needs the game opened in Claude, where it's shared by everyone who can play that copy. You get on it once you've played a ranked match. Only your name, colour, hat, RP, MMR, wins and match count are shared. Anywhere else, the board shows only you.
+
+## Friends and parties
+
+Friends and parties work when the game is open in Claude. Everyone who plays needs to be able to open that copy of the game (share it from the Share menu).
+
+- **Adding friends**: the Friends tab lists everyone who has the game open right now under **Online now**. You can also add people from the Leaderboard with **+**. Once you've both added each other, you're friends. Requests you get show up with a badge on the Friends tab.
+- **Parties**: invite an online friend and a party starts, with you as its leader. They get an invite with **Join** and **Not now**. A party holds up to 4 players, and your party's bananas stand next to yours on the menu stage.
+- **Queueing together**: the leader picks Ranked or Unranked and presses Play. Everyone in the party drops into the same lobby and plays the same 24-banana match, with bots filling the other spots. In Ranked, the bots match the highest-ranked player in the party, and each player gains or loses their own RP and MMR.
+- **Leaving**: leave a party from the party strip above the Play button or from the Friends tab. The leader can remove players. If someone quits a party match, a bot takes over their banana. If the leader quits, the match ends for everyone with no MMR lost.
+
+The leader's game hosts the match: it runs the bots, the rules and the meteors, and shares them through Claude's live room. Each player's own banana runs on their own screen, so controls feel instant. A party match keeps going while you have the pause menu open. Only your name, colour, hat, RP and the people you've added are saved for friends.
 
 ## Ranked and Unranked
 
@@ -127,6 +139,8 @@ src/
   env.js              sky, clouds, goo sea and decorations
   materials.js        shared materials and canvas-generated textures
   ranked.js           ranked tiers, RP and MMR rules, badges, saving, leaderboard
+  net.js              online presence, friends, invites and parties
+  netmatch.js         keeps a party match in step (host state, puppets, hits)
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
@@ -146,10 +160,11 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=7`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=8`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 
 - `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
 - `?speed=2` runs the simulation at 2× speed.
+- `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `window.__game` exposes the game object in the browser console.

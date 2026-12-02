@@ -1,6 +1,27 @@
 import { COLORS, HATS } from './names.js';
 import { TIERS, RP, rankOf, nextName, badgeSVG, fmtRP } from './ranked.js';
 
+/** A new element with an optional class and text (never HTML). */
+function el(tag, cls = '', text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function dot(color) {
+  const d = el('span', 'dot');
+  d.style.background = color;
+  return d;
+}
+
+function button(label, cls, onClick, title = '') {
+  const b = el('button', 'fr-btn' + (cls ? ' ' + cls : ''), label);
+  if (title) b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
 const HAT_LABELS = {
   none: 'None',
   party: 'Party',
@@ -26,6 +47,9 @@ export class UI {
     this.onMode = null;
     this.panel = null; // open main-lobby panel
     this.boardToken = 0;
+    this.partyKey = '';
+    this.friendsKey = '';
+    this.confirmRemove = null;
   }
 
   show(id) {
@@ -132,6 +156,8 @@ export class UI {
     card('unranked', UNRANKED_ICON, 'Unranked', [line('Just for fun'), line('No RP at stake', 'mode-line dim')]);
     card('ranked', badgeSVG(rank.ti, 36), 'Ranked', [line(rank.name), line(`Entry ${fmtRP(-rank.entry)} RP`, 'mode-line dim')]);
     this.$('play-btn').textContent = mode === 'ranked' ? 'Play Ranked' : 'Play Unranked';
+    this.partyKey = '';
+    this.renderPartyStrip();
   }
 
   /** Top-left player card: name, rank badge, RP progress and MMR. */
@@ -178,10 +204,15 @@ export class UI {
 
   openPanel(name) {
     this.panel = name;
-    for (const id of ['customize', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    for (const id of ['customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('on', b.dataset.panel === name);
     this.$('menu').classList.toggle('panel-open', !!name);
     if (name === 'leaderboard') this.loadBoard();
+    if (name === 'friends') {
+      this.friendsKey = '';
+      this.confirmRemove = null;
+      this.renderFriends();
+    }
   }
 
   async loadBoard() {
@@ -227,6 +258,20 @@ export class UI {
       sm.textContent = r.me && !r.matches ? 'No ranked matches yet' : `${rank.name} · ${r.wins} win${r.wins === 1 ? '' : 's'}`;
       names.append(nm, sm);
       player.append(badge, names);
+      const net = this.g.net;
+      if (!r.me && net.ready && net.db && r.id) {
+        const added = net.mine.adds.includes(r.id);
+        const b = button(added ? '✓' : '+', 'lb-add', () => {
+          net.addFriend(r.id, r.name, r.color);
+          b.textContent = '✓';
+          b.disabled = true;
+          b.title = 'Friend request sent';
+        });
+        b.title = added ? 'Already added' : `Add ${r.name} as a friend`;
+        b.setAttribute('aria-label', b.title);
+        b.disabled = added;
+        player.appendChild(b);
+      }
       const rp = document.createElement('span');
       rp.className = 'lb-num';
       rp.textContent = r.rp.toLocaleString('en-US');
@@ -299,6 +344,256 @@ export class UI {
     const t = document.createElement('span');
     t.textContent = text;
     el.appendChild(t);
+  }
+
+  // ------------------------------------------------------------------ friends & party
+
+  /** A short message that fades on its own. */
+  toast(text, secs = 3.5) {
+    const box = this.$('toasts');
+    const t = el('div', 'toast', text);
+    box.appendChild(t);
+    const plain = [...box.children].filter((x) => !x.classList.contains('invite'));
+    if (plain.length > 3) plain[0].remove();
+    setTimeout(() => {
+      t.classList.add('out');
+      setTimeout(() => t.remove(), 350);
+    }, secs * 1000);
+  }
+
+  pauseNote(ranked, sync) {
+    let t = '';
+    if (sync) t += 'Party match: the game keeps going while this menu is open. ';
+    if (ranked) t += "Ranked: leaving now keeps the RP you've earned so far (entry cost included) and counts as a loss for MMR. ";
+    if (sync && sync.host) t += 'You are hosting: quitting ends the match for your whole party.';
+    const el2 = this.$('pause-note');
+    el2.textContent = t.trim();
+    el2.classList.toggle('hidden', !t);
+  }
+
+  /** Badge, invites, the party strip and (if open) the Friends panel. */
+  renderSocial() {
+    const net = this.g.net;
+    const reqs = net.ready ? net.requests() : [];
+    const invites = net.ready ? net.pendingInvites() : [];
+    const n = reqs.length + invites.length;
+    const badge = this.$('friends-badge');
+    badge.textContent = String(n);
+    badge.classList.toggle('hidden', !n);
+    this.renderInvites(invites);
+    if (this.g.state !== 'menu') return;
+    this.renderPartyStrip();
+    if (this.panel === 'friends') this.renderFriends();
+  }
+
+  /** Party invites stay up (with Join / Not now) until answered or expired. */
+  renderInvites(invites) {
+    const box = this.$('toasts');
+    const keep = new Set();
+    const have = new Map([...box.children].filter((x) => x.dataset.key).map((x) => [x.dataset.key, x]));
+    for (const inv of invites) {
+      const key = `${inv.from}\n${inv.code}`;
+      keep.add(key);
+      if (have.has(key)) continue;
+      const t = el('div', 'toast invite');
+      t.dataset.key = key;
+      const msg = el('div', 'toast-msg');
+      msg.append(dot(inv.color), el('b', '', inv.name), ` invited you to ${inv.mode === 'ranked' ? 'a Ranked' : 'an Unranked'} party`);
+      const row = el('div', 'toast-btns');
+      row.append(
+        button('Join', 'primary', () => {
+          t.remove();
+          this.g.net.acceptInvite(inv);
+        }),
+        button('Not now', '', () => {
+          t.remove();
+          this.g.net.declineInvite(inv);
+        }),
+      );
+      t.append(msg, row);
+      box.appendChild(t);
+    }
+    for (const [key, t] of have) if (!keep.has(key)) t.remove();
+  }
+
+  /** Who's in your party, above the Play button. Members wait for the leader. */
+  renderPartyStrip() {
+    const g = this.g;
+    const net = g.net;
+    const p = net.party;
+    const members = p ? p.members : [];
+    const mode = p && !p.isLeader ? p.mode : g.settings.mode;
+    const key = JSON.stringify([!!p, p && p.isLeader, mode, members.map((m) => [m.peer, m.name, m.color, m.leader, m.status, m.me])]);
+    if (key === this.partyKey) return;
+    this.partyKey = key;
+    const strip = this.$('party-strip');
+    const play = this.$('play-btn');
+    const label = mode === 'ranked' ? 'Ranked' : 'Unranked';
+    strip.innerHTML = '';
+    strip.classList.toggle('hidden', !p);
+    this.toggle('mode-cards', !p || p.isLeader);
+    play.disabled = false;
+    if (!p) {
+      play.textContent = `Play ${label}`;
+      return;
+    }
+    const head = el('div', 'ps-head');
+    head.append(el('b', '', `Party ${members.length}/4`), el('span', 'ps-mode', label), button('Leave', '', () => net.leaveParty()));
+    const list = el('div', 'ps-members');
+    for (const m of members) {
+      const chip = el('span', 'ps-chip' + (m.me ? ' me' : ''));
+      chip.append(dot(m.color), el('span', 'nm', m.me ? `${m.name} (you)` : m.name));
+      if (m.leader) chip.append(el('span', 'crown', '👑'));
+      if (!m.me && m.status === 'match') chip.append(el('small', '', 'in a match'));
+      list.appendChild(chip);
+    }
+    strip.append(head, list);
+    if (p.isLeader) {
+      const ready = members.filter((m) => m.me || m.status === 'menu').length;
+      play.textContent = `Play ${label}`;
+      if (members.length < 2) strip.appendChild(el('p', 'ps-note', 'Invite online friends from the Friends tab.'));
+      else if (ready < members.length) strip.appendChild(el('p', 'ps-note', 'Friends still in a match join your next one.'));
+    } else {
+      const lead = members.find((m) => m.leader);
+      const who = lead ? lead.name : 'your leader';
+      play.textContent = `Waiting for ${who}…`;
+      play.disabled = true;
+      strip.appendChild(el('p', 'ps-note', `${who} picks the mode and starts. You'll drop in together.`));
+    }
+  }
+
+  /** The Friends panel: party, requests, friends, people online. */
+  renderFriends() {
+    const net = this.g.net;
+    const body = this.$('fr-body');
+    const p = net.party;
+    const data = net.ready
+      ? {
+          db: !!net.db,
+          party: p ? [p.isLeader, p.members.map((m) => [m.peer, m.uid, m.name, m.color, m.leader, m.status, m.me])] : null,
+          reqs: net.requests(),
+          friends: net.friends(),
+          online: net.onlinePlayers().map((o) => [o.uid, o.name, o.color, o.rp, o.status]),
+          sent: net.sent(),
+          adds: net.mine.adds,
+          confirm: this.confirmRemove,
+        }
+      : null;
+    const key = JSON.stringify(data);
+    if (key === this.friendsKey) return;
+    this.friendsKey = key;
+    body.innerHTML = '';
+    if (!net.ready) {
+      body.appendChild(
+        el('p', 'fr-note', 'Friends and parties work when Wobble Rumble is open in Claude. Open it there and share it from the Share menu, so your friends can play too.'),
+      );
+      return;
+    }
+    const section = (title, count) => {
+      const s = el('section', 'fr-section');
+      const h = el('h3', '', title);
+      if (count !== undefined) h.appendChild(el('span', 'fr-count', String(count)));
+      s.appendChild(h);
+      body.appendChild(s);
+      return s;
+    };
+    const row = (color, name, sub, ...btns) => {
+      const r = el('div', 'fr-row');
+      const who = el('div', 'fr-who');
+      const top = el('b');
+      top.append(dot(color), el('span', 'nm', name));
+      who.appendChild(top);
+      if (sub) who.appendChild(el('small', '', sub));
+      const acts = el('div', 'fr-acts');
+      acts.append(...btns.filter(Boolean));
+      r.append(who, acts);
+      return r;
+    };
+    const rankName = (rp) => rankOf(rp).name;
+
+    // Party
+    const ps = section('Party', p ? `${p.members.length}/4` : undefined);
+    if (!p) ps.appendChild(el('p', 'fr-note', 'Invite an online friend to start a party, then queue together. Parties hold up to 4.'));
+    else {
+      for (const m of p.members) {
+        const sub = (m.leader ? 'Leader · ' : '') + (m.status === 'match' ? 'In a match' : 'In the menu');
+        const kick = p.isLeader && !m.me ? button('Remove', 'ghost', () => net.kick(m.peer), `Remove ${m.name} from the party`) : null;
+        ps.appendChild(row(m.color, m.me ? `${m.name} (you)` : m.name, sub, kick));
+      }
+      ps.appendChild(button('Leave party', 'wide', () => net.leaveParty()));
+    }
+
+    if (!net.db) {
+      body.appendChild(el('p', 'fr-note', "Friend lists can't be saved right now, so adding friends is off. Parties still work."));
+      return;
+    }
+    const full = p && p.members.length >= 4;
+    const inParty = new Set(p ? p.members.map((m) => m.uid) : []);
+    const canInvite = !p || p.isLeader;
+
+    // Requests
+    const reqs = net.requests();
+    if (reqs.length) {
+      const rs = section('Friend requests', reqs.length);
+      for (const x of reqs) {
+        rs.appendChild(
+          row(
+            x.color,
+            x.name,
+            `${rankName(x.rp)} · wants to be friends`,
+            button('Accept', 'primary', () => net.addFriend(x.uid, x.name, x.color)),
+            button('Ignore', 'ghost', () => net.ignore(x.uid)),
+          ),
+        );
+      }
+    }
+
+    // Friends
+    const friends = net.friends();
+    const fs = section('Friends', friends.length);
+    if (!friends.length) fs.appendChild(el('p', 'fr-note', 'No friends yet. Add players from Online now or the Leaderboard. Once they add you back, you can party up.'));
+    for (const f of friends) {
+      const status = f.online ? (f.status === 'match' ? 'In a match' : 'Online') : 'Offline';
+      let invite = null;
+      if (f.online && !inParty.has(f.uid)) {
+        invite = button('Invite', 'primary', () => net.invite(f.uid), canInvite ? `Invite ${f.name} to your party` : 'Only the party leader can invite');
+        invite.disabled = !canInvite || full;
+      }
+      const confirm = this.confirmRemove === f.uid;
+      const rm = button(confirm ? 'Remove?' : '✕', confirm ? 'danger' : 'ghost', () => {
+        if (this.confirmRemove === f.uid) {
+          this.confirmRemove = null;
+          net.removeFriend(f.uid);
+        } else {
+          this.confirmRemove = f.uid;
+          this.friendsKey = '';
+          this.renderFriends();
+        }
+      }, `Remove ${f.name} from friends`);
+      rm.setAttribute('aria-label', `Remove ${f.name} from friends`);
+      const r = row(f.color, f.name, `${rankName(f.rp)} · ${inParty.has(f.uid) ? 'In your party' : status}`, invite, rm);
+      r.classList.toggle('online', f.online);
+      fs.appendChild(r);
+    }
+
+    // People online who aren't friends yet
+    const known = new Set([...friends.map((f) => f.uid), ...reqs.map((x) => x.uid)]);
+    const online = net.onlinePlayers().filter((o) => !known.has(o.uid));
+    const os = section('Online now', online.length);
+    if (!online.length) os.appendChild(el('p', 'fr-note', 'Nobody else has the game open right now. Share it from the Share menu and play together.'));
+    for (const o of online) {
+      const asked = net.mine.adds.includes(o.uid);
+      const add = button(asked ? 'Requested' : 'Add friend', asked ? 'ghost' : '', () => net.addFriend(o.uid, o.name, o.color));
+      add.disabled = asked;
+      os.appendChild(row(o.color, o.name, `${rankName(o.rp)} · ${o.status === 'match' ? 'In a match' : 'In the menu'}`, add));
+    }
+
+    // Sent requests still waiting
+    const sent = net.sent().filter((x) => !online.some((o) => o.uid === x.uid));
+    if (sent.length) {
+      const ss = section('Requests sent', sent.length);
+      for (const x of sent) ss.appendChild(row(x.color, x.name, 'Waiting for them to add you back', button('Cancel', 'ghost', () => net.removeFriend(x.uid))));
+    }
   }
 
   setMuted(m) {

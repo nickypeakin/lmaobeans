@@ -1,4 +1,4 @@
-import { rand, pick, shuffle } from './utils.js';
+import { rrand, rpick, shuffle } from './utils.js';
 
 export const NAMES = [
   'Pudding', 'Sir Wobbles', 'Gumdrop', 'Noodle', 'Biscuit', 'Mochi', 'Pickles', 'Zippy', 'Waffles',
@@ -15,16 +15,21 @@ export const COLORS = [
 
 export const HATS = ['none', 'party', 'propeller', 'tophat', 'leaf', 'horns', 'bow', 'antenna'];
 
-/** `level` toughens the field for ranked play: 0 = Bronze/unranked … 5 = Master. */
-export function makeBots(n, takenNames = [], level = 0) {
-  const names = shuffle(NAMES.filter((x) => !takenNames.includes(x)));
+/**
+ * `level` toughens the field for ranked play: 0 = Bronze/unranked … 5 = Master.
+ * Pass a seeded `rng` and every machine in a party builds the same bots.
+ */
+export function makeBots(n, takenNames = [], level = 0, rng = Math.random) {
+  const rand = (a, b) => rrand(rng, a, b);
+  const pick = (arr) => rpick(rng, arr);
+  const names = shuffle(NAMES.filter((x) => !takenNames.includes(x)), rng);
   const bots = [];
   for (let i = 0; i < n; i++) {
     bots.push({
       name: names[i % names.length],
       color: pick(COLORS),
       accent: pick(COLORS),
-      hat: Math.random() < 0.2 ? 'none' : pick(HATS),
+      hat: rng() < 0.2 ? 'none' : pick(HATS),
       isPlayer: false,
       skill: Math.min(0.98, rand(0.25 + level * 0.07, 0.95 + level * 0.006)),
       speed: rand(6.7, 7.45) + level * 0.04,

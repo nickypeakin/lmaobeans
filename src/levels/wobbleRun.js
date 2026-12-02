@@ -3,7 +3,7 @@ import { Level } from './level.js';
 import { buildEnvironment } from '../env.js';
 import { mat } from '../materials.js';
 import { Collider, collideSphere } from '../physics.js';
-import { clamp, rand, pick, smooth } from '../utils.js';
+import { clamp, smooth } from '../utils.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _n = new THREE.Vector3();
@@ -358,7 +358,8 @@ export class WobbleRun extends Level {
   }
 
   spawnBall() {
-    const x = pick([-5, 0, 5]) + rand(-0.4, 0.4);
+    const r = this.rng;
+    const x = [-5, 0, 5][Math.floor(r() * 3)] + (r() - 0.5) * 0.8;
     const obj = new THREE.Object3D();
     obj.position.set(x, 13, 133.2);
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
@@ -368,7 +369,7 @@ export class WobbleRun extends Level {
     const col = new Collider(obj, 'sphere', { radius: 1.2, dynamic: true, knock: 1.0, ground: false, hazard: false });
     col.isBall = true;
     this.world.add(col);
-    this.balls.push({ obj, mesh, col, pos: obj.position, vel: new THREE.Vector3(rand(-0.6, 0.6), 0, -5), r: 1.2 });
+    this.balls.push({ obj, mesh, col, pos: obj.position, vel: new THREE.Vector3((r() - 0.5) * 1.2, 0, -5), r: 1.2 });
   }
 
   physicsStep(dt) {
@@ -376,7 +377,7 @@ export class WobbleRun extends Level {
       this.ballTimer -= dt;
       if (this.ballTimer <= 0) {
         this.spawnBall();
-        this.ballTimer = rand(1.0, 1.9);
+        this.ballTimer = 1.0 + this.rng() * 0.9;
       }
     }
     const cols = this.world.colliders;

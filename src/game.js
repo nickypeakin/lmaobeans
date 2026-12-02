@@ -7,14 +7,16 @@ import { Character, collideCharacters } from './character.js';
 import { Brain } from './ai.js';
 import { UI } from './ui.js';
 import { updateEnvironment } from './env.js';
-import { makeBots, COLORS } from './names.js';
+import { makeBots, COLORS, HATS } from './names.js';
 import { RankedStore, rankOf, raceRP, RP, fmtRP, botLevel } from './ranked.js';
+import { Net, cleanName } from './net.js';
+import { MatchSync, applyPuppet, unpackTiles } from './netmatch.js';
 import { MenuStage } from './levels/menuStage.js';
 import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
 import { MeteorMayhem } from './levels/meteorMayhem.js';
 import { SummitStar } from './levels/summitStar.js';
-import { clamp, rand, pick, shuffle, formatTime, TAU } from './utils.js';
+import { clamp, rand, pick, shuffle, formatTime, TAU, makeRng } from './utils.js';
 
 const ROUNDS = [
   { Level: WobbleRun, quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
@@ -23,6 +25,13 @@ const ROUNDS = [
 ];
 
 const TOTAL_PLAYERS = 24;
+const PHASES = { intro: 0, countdown: 1, play: 2, roundEnd: 3, results: 4, over: 4 };
+// Where your party's bananas stand on the main menu stage, next to yours.
+const PARTY_SPOTS = [
+  [-2.3, -0.4],
+  [2.3, -0.4],
+  [-4.1, -1.3],
+];
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {
@@ -50,6 +59,8 @@ export class Game {
     const params = new URLSearchParams(location.search);
     this.auto = params.has('auto'); // debug: the player is driven by a bot
     this.timeScale = parseFloat(params.get('speed')) || 1;
+    this.renderEvery = params.has('lowfps') ? 12 : 1; // debug: draw only every Nth frame
+    this.frameNo = 0;
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -104,6 +115,16 @@ export class Game {
     this.ignoreUnlock = false;
     this.ranked = new RankedStore();
     this.match = null; // the ranked match in progress, if any
+    this.sync = null; // the party match in progress, if any
+    this.charIdx = new Map(); // participant index -> character, for party matches
+    this.lastMatchId = null; // a party match we left or finished (so we don't rejoin it)
+    this.partyChars = [];
+    this.partyKey = '';
+    this.netDirty = true;
+    this.netUiAt = 0;
+    this.net = new Net(this);
+    this.net.hitHandler = (m) => this.sync && this.sync.onHit(m);
+    this.net.onChange(() => (this.netDirty = true));
 
     this.ui.buildMenu(this.settings, {
       onChange: (s) => {
@@ -112,15 +133,19 @@ export class Game {
         this.ranked.setProfile(s);
         this.refreshPreview();
         this.refreshModes();
+        this.net.pushPartyPresence();
+        this.net.saveSocial();
       },
       onMode: (m) => {
         this.settings.mode = m;
         saveSettings(this.settings);
         this.refreshModes();
+        this.net.setPartyMode();
         this.sound.init();
         this.sound.pop(0.5);
       },
       onPlay: () => this.enterLobby(),
+      net: this.net,
     });
     this.ranked.setProfile(this.settings);
     this.menuShift = 0;
@@ -160,7 +185,7 @@ export class Game {
     const dt = Math.min(0.05, (now - this.last) / 1000) * this.timeScale;
     this.last = now;
     this.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (++this.frameNo % this.renderEvery === 0 || window.__renderNow) this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
   }
 
@@ -169,6 +194,9 @@ export class Game {
   setLevel(level) {
     if (this.level) this.level.dispose();
     this.chars = [];
+    this.charIdx = new Map();
+    this.partyChars = [];
+    this.partyKey = '';
     this.playerChar = null;
     this.marker = null;
     this.winner = null;
@@ -188,7 +216,49 @@ export class Game {
     const c = new Character(this, p);
     this.level.group.add(c.root);
     this.chars.push(c);
+    if (p.idx !== undefined) this.charIdx.set(p.idx, c);
     return c;
+  }
+
+  removeChar(c) {
+    const i = this.chars.indexOf(c);
+    if (i >= 0) this.chars.splice(i, 1);
+    c.root.removeFromParent();
+    c.root.traverse((o) => {
+      if (o.material && !o.material.userData.shared) {
+        if (o.material.map) o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+  }
+
+  /** Party match: the character for a participant index. */
+  charByIdx(idx) {
+    return this.charIdx.get(idx) || null;
+  }
+
+  /** Is this participant's banana run by someone else's game? */
+  isPuppet(p) {
+    const s = this.sync;
+    if (!s) return false;
+    return s.host ? !!(p.remote && !p.left) : !p.isPlayer;
+  }
+
+  /** A party member's banana, as seen in this game. */
+  remoteParticipant(m, idx) {
+    return {
+      name: m.name,
+      color: m.color,
+      hat: m.hat,
+      accent: m.color === '#ffd23f' ? '#ff5fa2' : '#ffd23f',
+      isPlayer: false,
+      remote: true,
+      peer: m.peer,
+      speed: 7.6,
+      skill: 0.85,
+      out: false,
+      idx,
+    };
   }
 
   playerParticipant() {
@@ -206,6 +276,12 @@ export class Game {
 
   enterMenu() {
     this.abandonMatch();
+    if (this.sync) {
+      this.lastMatchId = this.sync.id;
+      this.sync = null;
+    }
+    this.net.pushPartyPresence({ ms: null, hs: null });
+    this.net.setStatus('menu');
     this.paused = false;
     this.ui.hide('pause');
     this.ui.hide('results');
@@ -229,7 +305,29 @@ export class Game {
       c.place(Math.cos(a) * 5.5, 0.6, Math.sin(a) * 5.5, rand(0, TAU));
       c.brain = new Brain(c, this.level, 'menu');
     });
+    this.syncMenuParty();
     this.ui.show('menu');
+    this.netDirty = true;
+  }
+
+  /** Your party's bananas stand next to yours on the menu stage. */
+  syncMenuParty() {
+    if (this.state !== 'menu' || !this.level) return;
+    const party = this.net.party;
+    const others = party ? party.members.filter((m) => !m.me).slice(0, PARTY_SPOTS.length) : [];
+    const key = others.map((m) => [m.peer, m.name, m.color, m.hat].join('|')).join(';');
+    if (key === this.partyKey) return;
+    this.partyKey = key;
+    for (const c of this.partyChars) this.removeChar(c);
+    this.partyChars = others.map((m, i) => {
+      const c = this.makeChar({ ...this.remoteParticipant(m, undefined), remote: false });
+      const [x, z] = PARTY_SPOTS[i];
+      c.place(x, 1.5, z, 0);
+      c.brain = new Brain(c, this.level, 'preview');
+      c.brain.home = { x, z };
+      c.menuTag = true;
+      return c;
+    });
   }
 
   refreshModes() {
@@ -239,7 +337,13 @@ export class Game {
 
   /** Bot difficulty for the next match: ranked lobbies match your tier and MMR. */
   lobbyLevel(ranked) {
+    if (this.sync) return this.sync.lvl;
     return ranked ? botLevel(this.ranked.rank, this.ranked.rec.mmr) : 0;
+  }
+
+  /** This player's own bot level (party leaders use everyone's to pick the lobby's). */
+  ownLevel() {
+    return botLevel(this.ranked.rank, this.ranked.rec.mmr);
   }
 
   refreshPreview() {
@@ -267,6 +371,51 @@ export class Game {
 
   /** The pre-game lobby: run around while the other players drop in, then the tournament starts. */
   enterLobby() {
+    const party = this.net.party;
+    if (party && !party.isLeader) {
+      // Party members queue with their leader: the leader's Play starts it for everyone.
+      const lead = party.members.find((m) => m.leader);
+      this.ui.toast(`Waiting for ${lead ? lead.name : 'your party leader'} to start`);
+      return;
+    }
+    const ranked = this.settings.mode === 'ranked';
+    const ready = party ? party.members.filter((m) => m.me || m.status === 'menu') : [];
+    if (ready.length >= 2 && ready[0].me) {
+      // Host a party match: you run the bots and the rules, your party plays along.
+      const roster = ready.slice(0, 4).map((m) => ({ peer: m.peer, uid: m.uid, name: m.name, color: m.color, hat: m.hat }));
+      const lvl = ranked ? Math.max(this.ownLevel(), ...ready.map((m) => (m.me ? 0 : m.bl))) : 0;
+      const id = Math.random().toString(36).slice(2, 10);
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      this.sync = new MatchSync(this, 'host', { id, seed, mode: ranked ? 'ranked' : 'unranked', lvl, roster });
+      this.sync.hostName = this.settings.name;
+      this.setupLobby(ranked);
+      return;
+    }
+    this.sync = null;
+    this.setupLobby(ranked);
+  }
+
+  /** Party member: the leader started a match that includes us. */
+  enterPartyMatch(hs) {
+    const party = this.net.party;
+    if (!party || !hs || !Array.isArray(hs.ro)) return;
+    const roster = hs.ro.slice(0, 4).map((a) => ({
+      peer: String(a[0]),
+      uid: String(a[1]),
+      name: cleanName(a[2]),
+      color: /^#[0-9a-f]{6}$/i.test(String(a[3])) ? String(a[3]) : '#ffd23f',
+      hat: HATS.includes(a[4]) ? a[4] : 'none',
+    }));
+    if (!roster.some((m) => m.peer === this.net.myPeer)) return;
+    const seed = Math.floor(Number(hs.seed)) || 1;
+    const lvl = clamp(Number(hs.lvl) || 0, 0, 5);
+    this.sync = new MatchSync(this, 'client', { id: String(hs.id), seed, mode: hs.mode === 'ranked' ? 'ranked' : 'unranked', lvl, roster });
+    const lead = roster.find((m) => m.peer === party.leaderPeer);
+    this.sync.hostName = lead ? lead.name : 'the leader';
+    this.setupLobby(hs.mode === 'ranked');
+  }
+
+  setupLobby(ranked) {
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
@@ -281,15 +430,30 @@ export class Game {
     this.abandonMatch();
     this.setLevel(new Lobby(this));
     const L = this.level;
-    const player = this.playerParticipant();
-    this.lobbyRanked = this.settings.mode === 'ranked';
+    const sync = this.sync;
+    this.lobbyRanked = ranked;
     const rank = this.ranked.rank;
-    this.participants = [player];
-    this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyLevel(this.lobbyRanked));
-    this.playerChar = this.makeChar(player);
-    this.playerChar.place(0, 0.6, 12.4, Math.PI);
-    if (this.auto) this.playerChar.brain = new Brain(this.playerChar, L, 'lobby');
-    for (let i = 0; i < 5; i++) this.lobbyJoin(false);
+    const player = this.playerParticipant();
+    let humans;
+    if (sync) {
+      humans = sync.roster.map((m, i) => (m.peer === this.net.myPeer ? { ...player, idx: i } : this.remoteParticipant(m, i)));
+      const bots = makeBots(TOTAL_PLAYERS - humans.length, humans.map((h) => h.name), sync.lvl, makeRng(sync.seed));
+      bots.forEach((b, j) => (b.idx = humans.length + j));
+      this.lobbyQueue = bots;
+    } else {
+      humans = [player];
+      this.lobbyQueue = makeBots(TOTAL_PLAYERS - 1, [player.name], this.lobbyLevel(ranked));
+    }
+    this.participants = [...humans];
+    humans.forEach((p, i) => {
+      const c = this.makeChar(p);
+      c.place((i - (humans.length - 1) / 2) * 1.6, 0.6, 12.4, Math.PI);
+      if (p.isPlayer) {
+        this.playerChar = c;
+        if (this.auto) c.brain = new Brain(c, L, 'lobby');
+      } else c.puppet = this.isPuppet(p);
+    });
+    if (!sync || sync.host) for (let i = 0; i < 5; i++) this.lobbyJoin(false);
     this.lobbyJoinT = 1.2;
     this.lobbyCountdown = null;
     this.lastCount = 0;
@@ -297,13 +461,13 @@ export class Game {
     this.spectateAt = null;
     this.state = 'lobby';
     this.stateTime = 0;
+    this.net.setStatus('match');
     this.ui.setHud(true);
     this.ui.hint(true);
-    this.ui.lobbyMsg(
-      this.lobbyRanked
-        ? `Ranked · ${rank.name} · Entry ${fmtRP(-rank.entry)} RP · press Enter to start now`
-        : 'Unranked · explore while players join · press Enter to start now',
-    );
+    const mode = ranked ? `Ranked · ${rank.name} · Entry ${fmtRP(-rank.entry)} RP` : 'Unranked';
+    if (sync && !sync.host) this.ui.lobbyMsg(`Party match · ${mode} · ${sync.hostName} starts it`);
+    else if (sync) this.ui.lobbyMsg(`Party of ${sync.roster.length} · ${mode} · press Enter to start now`);
+    else this.ui.lobbyMsg(ranked ? `${mode} · press Enter to start now` : 'Unranked · explore while players join · press Enter to start now');
     this.updateRankPill();
     this.input.wantLock = true;
     this.cam.snap(this.playerChar.pos, Math.PI);
@@ -318,7 +482,8 @@ export class Game {
     const c = this.makeChar(p);
     const spot = this.level.randomSpot();
     c.place(spot.x, drop ? rand(8, 12) : 0.6, spot.z, rand(0, TAU));
-    c.brain = new Brain(c, this.level, 'lobby');
+    if (this.isPuppet(p)) c.puppet = true;
+    else c.brain = new Brain(c, this.level, 'lobby');
     if (drop && !quiet) {
       this.ui.feed(`${p.name} joined`, p.color);
       this.sfx('pop', c);
@@ -328,15 +493,19 @@ export class Game {
   updateLobby(dt) {
     const L = this.level;
     for (const c of this.chars) {
-      if (c.pos.y > L.killY) continue;
+      if (c.pos.y > L.killY || c.puppet) continue;
       const s = L.randomSpot();
       c.place(s.x, 7, s.z, c.facing);
       c.invuln = 1;
       if (c.brain) c.brain.goal = null;
       if (c.isPlayer) this.sound.pop();
     }
+    if (this.sync && !this.sync.host) {
+      this.updateClientLobby();
+      return;
+    }
     if (this.lobbyCountdown === null) {
-      const rush = this.input.pressed('Enter');
+      const rush = this.input.pressed('Enter') && !this.paused;
       if (rush) while (this.lobbyQueue.length) this.lobbyJoin(true, true);
       this.lobbyJoinT -= dt;
       if (this.lobbyJoinT <= 0 && this.lobbyQueue.length) {
@@ -366,9 +535,36 @@ export class Game {
     this.updateLobbyHud();
   }
 
+  /** Party member's lobby: bots drop in and the countdown runs as the host says. */
+  updateClientLobby() {
+    const hv = this.sync.hostView();
+    const hs = hv && hv.hs;
+    if (hs && hs.ph === 'lobby') {
+      const j = clamp(Math.floor(Number(hs.j) || 0), 0, TOTAL_PLAYERS);
+      while (this.participants.length < j && this.lobbyQueue.length) this.lobbyJoin(true);
+      const cd = Number(hs.cd);
+      if (cd >= 0) {
+        if (this.lobbyCountdown === null) {
+          this.ui.big('LOBBY FULL!', { cls: 'good', dur: 1.6, sub: 'Get ready…' });
+          this.ui.lobbyMsg('Round 1 is about to start!');
+          this.sound.qualify();
+        }
+        this.lobbyCountdown = Math.max(0, cd / 10 - (performance.now() - hv.at) / 1000);
+        const n = Math.ceil(this.lobbyCountdown);
+        if (n <= 3 && n > 0 && n !== this.lastCount) {
+          this.lastCount = n;
+          this.ui.big(String(n), { cls: 'count', dur: 0.9 });
+          this.sound.beep(false);
+        }
+      }
+    }
+    this.updateLobbyHud();
+  }
+
   updateLobbyHud() {
     const timer = this.lobbyCountdown === null ? 'Waiting' : formatTime(this.lobbyCountdown);
-    this.ui.setTop(this.lobbyRanked ? 'Ranked lobby' : 'Unranked lobby', `Players ${this.participants.length} / ${TOTAL_PLAYERS}`, timer);
+    const kind = (this.sync ? 'Party · ' : '') + (this.lobbyRanked ? 'Ranked lobby' : 'Unranked lobby');
+    this.ui.setTop(kind, `Players ${this.participants.length} / ${TOTAL_PLAYERS}`, timer);
   }
 
   startTournament() {
@@ -376,7 +572,8 @@ export class Game {
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
     const ranked = this.state === 'lobby' ? this.lobbyRanked : this.settings.mode === 'ranked';
-    if (this.state === 'lobby' && this.participants.length === TOTAL_PLAYERS) {
+    if (this.sync) while (this.lobbyQueue && this.lobbyQueue.length) this.lobbyJoin(false, true);
+    if (this.state === 'lobby' && (this.participants.length === TOTAL_PLAYERS || this.sync)) {
       for (const p of this.participants) p.out = false;
     } else {
       const player = this.playerParticipant();
@@ -393,16 +590,26 @@ export class Game {
 
   startRound() {
     const def = ROUNDS[this.round];
+    const sync = this.sync;
+    // Party matches seed everything random so every player's course plays out the same.
+    const seed = sync ? sync.seed + this.round * 7919 : 0;
+    this.levelRng = sync ? makeRng(seed + 1) : null;
     this.setLevel(new def.Level(this));
+    this.levelRng = null;
     const L = this.level;
+    if (sync) {
+      sync.resetRound();
+      L.netClient = !sync.host;
+    }
     const alive = this.participants.filter((p) => !p.out);
     this.quota = Math.min(def.quota(alive.length), alive.length);
-    shuffle(alive.slice()).forEach((p, i) => {
+    shuffle(alive.slice(), sync ? makeRng(seed + 2) : Math.random).forEach((p, i) => {
       const c = this.makeChar(p);
       const s = L.spawns[i % L.spawns.length];
       c.place(s.x, s.y, s.z, s.facing ?? 0);
       c.frozen = true;
-      if (!p.isPlayer || this.auto) c.brain = new Brain(c, L);
+      c.puppet = this.isPuppet(p);
+      if (!c.puppet && (!p.isPlayer || this.auto)) c.brain = new Brain(c, L);
       if (p.isPlayer) this.playerChar = c;
     });
     this.spectating = !this.playerChar;
@@ -482,9 +689,17 @@ export class Game {
       if (performance.now() - inp.lastUnlock > 250) this.togglePause();
     }
     if (inp.pressed('KeyM')) this.toggleMute();
-    if (this.paused) {
+    if (this.sync) this.sync.tick(dt);
+    this.netFrame();
+    // A party match keeps going while you're paused: everyone else is still playing.
+    if (this.paused && !this.sync) {
       this.ui.update(0);
       return;
+    }
+    const client = this.sync && !this.sync.host;
+    if (client) {
+      this.followHost();
+      if (!this.sync) return; // the match ended under us
     }
 
     const L = this.level;
@@ -510,7 +725,7 @@ export class Game {
           this.shadowFocus.copy(look);
         }
         const skip = this.stateTime > 0.4 && (inp.pressed('Space') || inp.pressed('Enter') || inp.clicked);
-        if (k >= 1 || skip) this.beginCountdown();
+        if ((k >= 1 || skip) && !client) this.beginCountdown();
         break;
       }
       case 'countdown': {
@@ -522,12 +737,13 @@ export class Game {
           this.ui.big(String(n), { cls: 'count', dur: 0.9 });
           this.sound.beep(false);
         }
-        if (this.stateTime >= 3) this.go();
+        if (this.stateTime >= 3 && !client) this.go();
         break;
       }
       case 'play':
         this.simulate(dt);
-        this.checkRules();
+        if (client) this.checkOwnRules();
+        else this.checkRules();
         this.handleSpectateInput();
         this.updateFollowCamera(dt);
         this.updateHud();
@@ -548,13 +764,13 @@ export class Game {
         this.simulate(dt);
         this.updateFollowCamera(dt);
         this.updateHud();
-        if (this.stateTime > 2.8) this.showResults();
+        if (this.stateTime > 2.8 && !client) this.showResults();
         break;
       case 'results':
         this.simulate(dt);
         this.handleSpectateInput();
         this.updateFollowCamera(dt);
-        if (this.autoNext !== null) {
+        if (this.autoNext !== null && !client) {
           this.autoNext -= dt;
           this.ui.setAuto(Math.max(0, Math.ceil(this.autoNext)));
           if (this.autoNext <= 0) this.nextRound();
@@ -586,13 +802,25 @@ export class Game {
     const L = this.level;
     if (!L || dt <= 0) return;
     this.updateControllers(dt);
+    const sync = this.sync;
+    if (sync) {
+      // Party member: keep the course clock in step with the host's.
+      const ht = this.netTime;
+      if (ht !== null && ht !== undefined && !sync.host) {
+        const diff = ht - (L.time + dt);
+        if (Math.abs(diff) > 1.5) L.time = ht - dt;
+        else L.time += diff * Math.min(1, dt * 3);
+      }
+      const now = performance.now();
+      for (const c of this.chars) if (c.puppet) applyPuppet(c, now);
+    }
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       L.time += h;
       L.physicsStep(h);
       L.world.step(L.time);
-      for (const c of this.chars) c.step(h, L.world);
+      for (const c of this.chars) if (!c.puppet) c.step(h, L.world);
       collideCharacters(this.chars);
     }
   }
@@ -602,7 +830,7 @@ export class Game {
     const pc = this.playerChar;
     if (!pc || pc.brain) return;
     pc.move.set(0, 0, 0);
-    if (!pc.active || pc.eliminated || pc.frozen) return;
+    if (!pc.active || pc.eliminated || pc.frozen || this.paused) return;
     const mv = this.input.moveVector();
     const yaw = this.cam.yaw;
     const sy = Math.sin(yaw);
@@ -628,7 +856,7 @@ export class Game {
       }
       if (c.pos.y < L.killY) {
         if (L.type === 'survival') this.eliminate(c);
-        else this.respawn(c);
+        else if (!c.puppet) this.respawn(c); // remote players respawn themselves
         continue;
       }
       if (L.type !== 'survival' && !c.finished) {
@@ -648,6 +876,29 @@ export class Game {
     } else if (this.winner || el > L.timeLimit) this.endRound();
   }
 
+  /** Party member: only our own banana's falls and checkpoints. The host decides who qualifies. */
+  checkOwnRules() {
+    const L = this.level;
+    const c = this.playerChar;
+    if (!c || !c.active) return;
+    if (c.eliminated) {
+      if (c.pos.y < L.killY - 16) {
+        c.active = false;
+        c.root.visible = false;
+      }
+      return;
+    }
+    if (c.pos.y < L.killY) {
+      if (L.type !== 'survival') this.respawn(c);
+      return;
+    }
+    if (L.type !== 'survival' && !c.finished) {
+      for (let i = c.checkpoint + 1; i < L.checkpoints.length; i++) {
+        if (c.pos.z > L.checkpoints[i].z && c.grounded) c.checkpoint = i;
+      }
+    }
+  }
+
   respawn(c) {
     const cp = this.level.checkpoints[c.checkpoint] || this.level.checkpoints[0];
     c.place(cp.spawn[0] + rand(-cp.w, cp.w), cp.spawn[1], cp.spawn[2] + rand(-cp.d, cp.d), 0);
@@ -661,8 +912,10 @@ export class Game {
   }
 
   onFinish(c) {
+    const host = this.sync && this.sync.host;
     if (this.level.type === 'final') {
       if (this.winner) return;
+      if (host) this.sync.fin.push(c.participant.idx);
       this.winner = c;
       c.finished = true;
       this.particles.confettiBurst(this.level.starPos, 120);
@@ -670,6 +923,7 @@ export class Game {
       return;
     }
     c.finished = true;
+    if (host) this.sync.fin.push(c.participant.idx);
     this.qualifiedCount++;
     this.ui.feed(`${c.name} qualified!`, c.color, c.isPlayer ? 'me good' : 'good');
     this.particles.confettiBurst(c.pos, c.isPlayer ? 90 : 25);
@@ -688,6 +942,7 @@ export class Game {
 
   eliminate(c) {
     c.eliminated = true;
+    if (this.sync && this.sync.host) this.sync.out.push(c.participant.idx);
     const outlasted = this.outCount++;
     this.ui.feed(`${c.name} is out!`, c.color, c.isPlayer ? 'me bad' : 'bad');
     if (c.isPlayer) {
@@ -711,7 +966,7 @@ export class Game {
     if (L.type === 'race') qualified = this.chars.filter((c) => c.finished);
     else if (L.type === 'survival') qualified = this.chars.filter((c) => !c.eliminated);
     else {
-      if (!this.winner) {
+      if (!this.winner && !(this.sync && !this.sync.host)) {
         // Out of time: whoever got closest to the star takes it.
         let best = null;
         let bd = Infinity;
@@ -724,6 +979,7 @@ export class Game {
           }
         }
         this.winner = best;
+        if (best && this.sync && this.sync.host) this.sync.fin.push(best.participant.idx);
       }
       qualified = this.winner ? [this.winner] : [];
     }
@@ -763,42 +1019,63 @@ export class Game {
     this.stateTime = 0;
     const q = this.roundQualified;
     const pc = this.playerChar;
+    const sync = this.sync;
     const remaining = this.participants.filter((p) => !p.out);
     const isLast = L.type === 'final' || remaining.length <= 1 || this.round >= ROUNDS.length - 1;
+    this.resultsLast = isLast;
     const list = q.map((c) => ({ name: c.name, color: c.color, isPlayer: c.isPlayer }));
     this.ui.setHud(false);
     this.ui.spectate(null);
     if (isLast) {
       const champ = L.type === 'final' ? this.winner : this.chars.find((c) => remaining.includes(c.participant)) || null;
       const youWon = champ && champ.isPlayer;
+      const me = this.participants.find((p) => p.isPlayer);
+      let buttons = [
+        { label: 'Play again', primary: true, action: () => this.enterLobby() },
+        { label: 'Main menu', action: () => this.enterMenu() },
+      ];
+      let sub = youWon
+        ? `You out-wobbled ${TOTAL_PLAYERS - 1} rivals and grabbed the Golden Star!`
+        : me && me.out
+          ? 'So close! Give it another go.'
+          : 'What a show!';
+      if (sync && !sync.host) {
+        sync.over = true;
+        buttons = [{ label: 'Main menu', primary: true, action: () => this.enterMenu() }];
+        sub += ` Stay here and you'll join ${sync.hostName}'s next match.`;
+      } else if (sync) buttons[0].label = 'Play again with party';
       this.ui.results({
         title: youWon ? 'CHAMPION!' : champ ? `${champ.name} wins!` : 'No winner!',
         cls: youWon ? 'good' : '',
-        sub: youWon
-          ? `You out-wobbled ${TOTAL_PLAYERS - 1} rivals and grabbed the Golden Star!`
-          : this.participants[0].out
-            ? 'So close! Give it another go.'
-            : 'What a show!',
+        sub,
         list: champ ? [{ name: champ.name, color: champ.color, isPlayer: champ.isPlayer }] : [],
         ranked: this.rankedResults(),
-        buttons: [
-          { label: 'Play again', primary: true, action: () => this.enterLobby() },
-          { label: 'Main menu', action: () => this.enterMenu() },
-        ],
+        buttons,
       });
       this.autoNext = null;
+      this.net.setStatus('menu'); // ready for the party's next match
       return;
     }
     const next = ROUNDS[this.round + 1].Level.title;
     const playerIn = pc && q.includes(pc);
     const sub = `${q.length} of ${this.chars.length} bananas advance to Round ${this.round + 2}: ${next}`;
-    const buttons = playerIn
-      ? [{ label: 'Next round', primary: true, auto: true, action: () => this.nextRound() }]
-      : [
-          { label: 'Keep watching', primary: true, auto: !pc, action: () => this.nextRound() },
-          { label: 'Play again', action: () => this.enterLobby() },
-          { label: 'Main menu', action: () => this.enterMenu() },
-        ];
+    let buttons;
+    if (sync && !sync.host) {
+      // The host moves everyone on; the countdown on the button follows theirs.
+      buttons = [{ label: playerIn ? 'Next round' : 'Keep watching', primary: true, auto: true, action: () => {} }];
+      if (!playerIn) buttons.push({ label: 'Leave match', action: () => this.enterMenu() });
+    } else if (sync) {
+      buttons = [{ label: playerIn ? 'Next round' : 'Keep watching', primary: true, auto: true, action: () => this.nextRound() }];
+      if (!playerIn) buttons.push({ label: 'End party match', action: () => this.enterMenu() });
+    } else {
+      buttons = playerIn
+        ? [{ label: 'Next round', primary: true, auto: true, action: () => this.nextRound() }]
+        : [
+            { label: 'Keep watching', primary: true, auto: !pc, action: () => this.nextRound() },
+            { label: 'Play again', action: () => this.enterLobby() },
+            { label: 'Main menu', action: () => this.enterMenu() },
+          ];
+    }
     this.ui.results({
       title: pc ? (playerIn ? 'QUALIFIED!' : 'ELIMINATED') : 'Round complete',
       cls: pc ? (playerIn ? 'good' : 'bad') : '',
@@ -808,6 +1085,7 @@ export class Game {
       buttons,
     });
     this.autoNext = buttons.some((b) => b.auto) ? (this.auto ? 1.5 : 10) : null;
+    if (sync && !sync.host) this.autoNext = null;
   }
 
   nextRound() {
@@ -822,7 +1100,7 @@ export class Game {
     if (!['lobby', 'intro', 'countdown', 'play', 'roundEnd'].includes(this.state)) return;
     this.paused = !this.paused;
     this.ui.toggle('pause', this.paused);
-    this.ui.toggle('pause-note', !!(this.match && !this.match.done));
+    this.ui.pauseNote(this.match && !this.match.done, this.sync);
     if (this.paused) {
       this.ignoreUnlock = !!document.pointerLockElement;
       this.releaseLock();
@@ -969,6 +1247,154 @@ export class Game {
     else this.ui.rankPill(null);
   }
 
+  // ------------------------------------------------------------------ party play
+
+  /** What the host tells its party it's doing. */
+  netPhase() {
+    if (this.state === 'results') return this.resultsLast ? 'over' : 'results';
+    return this.state;
+  }
+
+  /** Every frame: refresh the friends UI now and then, and follow the party leader into matches. */
+  netFrame() {
+    const now = performance.now();
+    this.net.tick();
+    if (now - this.netUiAt > 2000) this.netDirty = true; // invites expire, friends go offline
+    if (this.netDirty && now - this.netUiAt > 250) {
+      this.netDirty = false;
+      this.netUiAt = now;
+      this.ui.renderSocial();
+      this.syncMenuParty();
+    }
+    const party = this.net.party;
+    if (!party || party.isLeader) return;
+    const waiting = this.state === 'menu' || (this.state === 'results' && this.sync && this.sync.over);
+    if (!waiting) return;
+    const lead = this.net.leaderPresence();
+    const hs = lead && lead.presence && lead.presence.hs;
+    if (!hs || typeof hs !== 'object' || hs.ph !== 'lobby' || !hs.id || String(hs.id) === this.lastMatchId) return;
+    if (this.sync && this.sync.id === String(hs.id)) return;
+    if (!Array.isArray(hs.ro) || !hs.ro.some((a) => Array.isArray(a) && a[0] === this.net.myPeer)) return;
+    this.ui.toast(`Joining ${party.members.find((m) => m.leader)?.name || 'your party'}'s match`);
+    this.enterPartyMatch(hs);
+  }
+
+  /** Party member: follow the host's rounds and results. */
+  followHost() {
+    const sync = this.sync;
+    this.netTime = null;
+    if (sync.hostGoneFor() > 3000 && !sync.over) {
+      this.partyAbort(`${sync.hostName} left the match, so it ended. No MMR lost.`);
+      return;
+    }
+    const hv = sync.hostView();
+    if (!hv) return;
+    const hs = hv.hs;
+    const ph = hs.ph;
+    if (this.state === 'lobby') {
+      if (ph === 'lobby') {
+        this.netTime = sync.hostTime();
+        return;
+      }
+      if (!(ph in PHASES)) return;
+      this.startTournament();
+    }
+    const r = Math.floor(Number(hs.r) || 0);
+    if (r < this.round || !(ph in PHASES)) return;
+    // Catch up with the host, step by step, if we fell behind (a slow frame, a background tab).
+    for (let guard = 0; guard < 8 && r > this.round; guard++) {
+      if (this.state === 'intro') this.beginCountdown();
+      else if (this.state === 'countdown') this.go();
+      else if (this.state === 'play') this.endRound();
+      else if (this.state === 'roundEnd') this.showResults();
+      else if (this.state === 'results') {
+        if (!ROUNDS[this.round + 1]) return;
+        this.ui.hide('results');
+        this.round++;
+        const po = new Set(Array.isArray(hs.po) ? hs.po : []);
+        for (const p of this.participants) p.out = po.has(p.idx);
+        this.startRound();
+      } else return;
+    }
+    if (r !== this.round) return;
+    const hp = PHASES[ph];
+    if (this.state === 'intro' && hp >= 1) this.beginCountdown();
+    if (this.state === 'countdown' && hp >= 2) this.go();
+    if (this.state === 'countdown' || this.state === 'play' || this.state === 'roundEnd') {
+      this.netTime = sync.hostTime();
+      const L = this.level;
+      if (L.started && Number(hs.ls) >= 0) L.startTime = Number(hs.ls) / 100;
+      if (L.type === 'survival' && L.syncMeteors) {
+        L.syncMeteors(hs.met);
+        unpackTiles(hs.tl, L.tiles, (t, d) => L.crack(t, d));
+      }
+    }
+    if (this.state === 'play' || this.state === 'roundEnd') this.applyHostLists(hs);
+    if (this.state === 'play' && hp >= 3) this.endRound();
+    if (this.state === 'roundEnd' && hp >= 4) this.showResults();
+    if (this.state === 'results' && ph === 'results' && Number(hs.an) >= 0) this.ui.setAuto(Math.ceil(Number(hs.an) / 10));
+  }
+
+  /** Who qualified and who's out, in the host's order. */
+  applyHostLists(hs) {
+    const sync = this.sync;
+    const fin = Array.isArray(hs.fin) ? hs.fin : [];
+    const out = Array.isArray(hs.out) ? hs.out : [];
+    for (; sync.applied.fin < fin.length; sync.applied.fin++) {
+      const c = this.charByIdx(fin[sync.applied.fin]);
+      if (c && !c.finished && this.winner !== c) this.onFinish(c);
+    }
+    for (; sync.applied.out < out.length; sync.applied.out++) {
+      const c = this.charByIdx(out[sync.applied.out]);
+      if (c && !c.eliminated) this.eliminate(c);
+    }
+  }
+
+  /** The party match stopped early (the host left): no MMR lost. */
+  partyAbort(msg) {
+    if (this.match && !this.match.done) this.match.done = true;
+    this.enterMenu();
+    this.ui.toast(msg, 6);
+  }
+
+  /** Host: a party member left mid-match; a bot takes over their banana. */
+  onRemoteLeft(c) {
+    const p = c.participant;
+    p.left = true;
+    p.remote = false;
+    c.left = true;
+    c.puppet = false;
+    c.netBuf = null;
+    if (this.sync) this.sync.left.add(p.idx);
+    if (c.active && !c.eliminated && this.level) c.brain = new Brain(c, this.level, this.state === 'lobby' ? 'lobby' : null);
+    this.ui.feed(`${p.name} left · a bot took over`, p.color, 'warn');
+  }
+
+  /** Our banana (or, hosting, a bot) dived into someone else's. */
+  netHit(target, n, s, up, stun) {
+    if (this.sync) this.sync.sendHit(target, n, s, up, stun);
+  }
+
+  onInvite() {
+    this.netDirty = true;
+    this.sound.init();
+    this.sound.pop(0.7);
+    this.ui.renderSocial();
+  }
+
+  onPartyUpdate() {
+    this.netDirty = true;
+  }
+
+  onPartyLeft(msg) {
+    this.netDirty = true;
+    if (this.sync && !this.sync.host) {
+      this.partyAbort(msg || 'You left the party, so you left the match.');
+      return;
+    }
+    if (msg) this.ui.toast(msg, 6);
+  }
+
   // ------------------------------------------------------------------ camera & presentation
 
   focusTarget() {
@@ -1021,7 +1447,9 @@ export class Game {
       this.camera.position.set(x + sway, 1.65, 3.9);
       this.camera.lookAt(x, 1.22, 0);
     } else {
-      this.camera.position.set(sway, 1.75, 4.8);
+      // Step back a little when your party is standing beside you.
+      const back = this.partyChars.length ? 2.2 : 0;
+      this.camera.position.set(sway, 1.75 + back * 0.2, 4.8 + back);
       this.camera.lookAt(0, 1.05, 0);
     }
     this.shadowFocus.set(0, 0, 0);
@@ -1038,7 +1466,7 @@ export class Game {
     const focus = this.state === 'menu' ? null : this.focusTarget();
     for (const c of this.chars) {
       const d = c.pos.distanceTo(cp);
-      c.tag.visible = this.state !== 'menu' && c.active && d < 24 && !(c === focus && c.isPlayer);
+      c.tag.visible = this.state === 'menu' ? !!c.menuTag : c.active && d < 24 && !(c === focus && c.isPlayer);
     }
   }
 

@@ -6,6 +6,8 @@ import { mat, worldUV, signTexture } from '../materials.js';
 export class Level {
   constructor(game) {
     this.game = game;
+    // Seeded in party matches so everyone's course plays out the same way.
+    this.rng = game.levelRng || Math.random;
     this.group = new THREE.Group();
     this.world = new World();
     this.time = 0;

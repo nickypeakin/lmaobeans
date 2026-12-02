@@ -354,6 +354,14 @@ export class Brain {
     const c = this.c;
     this.hopTimer -= dt;
     if (this.mode === 'preview') {
+      // Party members on the menu stage drift back to their spot after a bump.
+      const h = this.home;
+      const hd = h ? Math.hypot(h.x - c.pos.x, h.z - c.pos.z) : 0;
+      if (hd > 0.35 && c.state !== 'stun') {
+        c.move.set(((h.x - c.pos.x) / hd) * 0.6, 0, ((h.z - c.pos.z) / hd) * 0.6);
+        return;
+      }
+      c.move.set(0, 0, 0);
       c.facing = dampAngle(c.facing, 0, 4, dt);
       if (this.hopTimer <= 0) {
         this.hopTimer = rand(2.5, 5);

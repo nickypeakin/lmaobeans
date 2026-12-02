@@ -1372,3 +1372,300 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------ friends & party */
+
+.nav-badge {
+  display: inline-block;
+  min-width: 1.35em;
+  margin-left: 0.4em;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1.35em;
+  text-align: center;
+}
+
+.fr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fr-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 6px;
+  font-size: 1.05rem;
+  color: var(--purple);
+}
+
+.fr-count {
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: #efeaff;
+  color: #6a5b98;
+  font-size: 0.78rem;
+}
+
+.fr-note {
+  margin: 4px 2px 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #6a5b98;
+}
+
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 14px;
+  background: #f7f4ff;
+}
+
+.fr-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.fr-who b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fr-who .dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.fr-row.online .fr-who .dot {
+  box-shadow: 0 0 0 3px rgba(75, 227, 161, 0.55);
+}
+
+.fr-who .nm,
+.ps-chip .nm {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fr-who small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #7a6aa8;
+}
+
+.fr-acts {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.fr-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.4em 0.95em;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 3px 0 #d9d1f3;
+  cursor: pointer;
+}
+
+.fr-btn.primary {
+  color: #fff;
+  background: var(--purple);
+  box-shadow: 0 3px 0 #5639d6;
+}
+
+.fr-btn.ghost {
+  background: transparent;
+  box-shadow: none;
+  color: #6a5b98;
+}
+
+.fr-btn.danger {
+  color: #fff;
+  background: #ff4d6d;
+  box-shadow: 0 3px 0 #c22a48;
+}
+
+.fr-btn.wide {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.fr-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fr-btn:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.lb-add {
+  flex: none;
+  margin-left: auto;
+  padding: 0.2em 0.6em;
+}
+
+.party-strip {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  background: #f3efff;
+}
+
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ps-head .fr-btn {
+  margin-left: auto;
+}
+
+.ps-mode {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ps-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.ps-chip.me {
+  background: #fff3b0;
+}
+
+.ps-chip .dot {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+.ps-chip small {
+  font-size: 0.72rem;
+  color: #7a6aa8;
+}
+
+.ps-note {
+  margin: 8px 2px 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #6a5b98;
+}
+
+#play-btn:disabled {
+  filter: saturate(0.4);
+  opacity: 0.8;
+  transform: none;
+  cursor: default;
+}
+
+#toasts {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(400px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: rgba(42, 31, 77, 0.92);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(42, 31, 77, 0.3);
+  animation: toast-in 0.25s ease-out;
+  transition: opacity 0.3s;
+}
+
+.toast.out {
+  opacity: 0;
+}
+
+.toast.invite {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.toast-msg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.toast-msg .dot {
+  width: 12px;
+  height: 12px;
+}
+
+.toast-btns {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  #toasts {
+    top: 8px;
+    width: calc(100vw - 20px);
+  }
+}

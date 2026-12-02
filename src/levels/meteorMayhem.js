@@ -37,6 +37,9 @@ export class MeteorMayhem extends Level {
       decor: ['#ffd23f', '#ff8a3d', '#ff5fa2', '#3ce0c8'],
     });
     this.meteors = [];
+    this.meteorSeq = 0;
+    this.seenMeteors = new Set();
+    this.netClient = false; // party member: meteors come from the host
     this.shockwaves = [];
     this.activeTiles = [];
     this.tileMap = new Map();
@@ -179,11 +182,19 @@ export class MeteorMayhem extends Level {
       tx = t.x + rand(-0.8, 0.8);
       tz = t.z + rand(-0.8, 0.8);
     }
+    this.addMeteor(++this.meteorSeq, tx, tz, tx + rand(-16, 16), tz + rand(-16, 16), this.time, rand(1.5, 1.9) - Math.min(0.4, elapsed * 0.006));
+  }
+
+  /** One falling meteor (t0 = level time it started falling). */
+  addMeteor(id, tx, tz, fx, fz, t0, dur) {
+    this.seenMeteors.add(id);
     const m = {
+      id,
       target: new THREE.Vector3(tx, 0, tz),
-      from: new THREE.Vector3(tx + rand(-16, 16), 44, tz + rand(-16, 16)),
-      t: 0,
-      dur: rand(1.5, 1.9) - Math.min(0.4, elapsed * 0.006),
+      from: new THREE.Vector3(fx, 44, fz),
+      t: Math.max(0, this.time - t0),
+      t0,
+      dur,
     };
     m.mesh = new THREE.Mesh(this.meteorGeo, this.meteorMat);
     m.mesh.castShadow = true;
@@ -201,6 +212,26 @@ export class MeteorMayhem extends Level {
     m.ind.add(ring, m.fill);
     this.group.add(m.mesh, m.ind);
     this.meteors.push(m);
+  }
+
+  /** Party member: take the host's meteors ([id, tx, tz, fx, fz, t0, dur], x10 / x100). */
+  syncMeteors(list) {
+    if (!Array.isArray(list)) return;
+    for (const a of list.slice(0, 40)) {
+      if (!Array.isArray(a) || a.length < 7) continue;
+      const n = a.map((v) => Number(v) || 0);
+      const id = n[0];
+      if (this.seenMeteors.has(id)) continue;
+      const lim = (v) => clamp(v / 10, -60, 60);
+      const t0 = n[5] / 100;
+      const dur = clamp(n[6] / 100, 0.5, 3);
+      // Already landed by our clock: the tile sync covers the damage.
+      if (this.time - t0 > dur + 0.3) {
+        this.seenMeteors.add(id);
+        continue;
+      }
+      this.addMeteor(id, lim(n[1]), lim(n[2]), lim(n[3]), lim(n[4]), t0, dur);
+    }
   }
 
   impact(m) {
@@ -258,12 +289,12 @@ export class MeteorMayhem extends Level {
     const el = this.time - this.startTime;
     while (this.shrinkIndex < this.shrinkTimes.length && el >= this.shrinkTimes[this.shrinkIndex]) {
       const R = this.shrinkRadii[this.shrinkIndex];
-      for (const t of this.tiles) if (t.state === 'solid' && t.d > R) this.crack(t, 1.2 + rand(0, 0.8));
+      for (const t of this.tiles) if (t.state === 'solid' && t.d > R) this.crack(t, 1.2 + this.rng() * 0.8);
       this.shrinkIndex++;
       this.game.announce('The edge is crumbling!');
     }
     this.meteorTimer -= dt;
-    if (this.meteorTimer <= 0) {
+    if (this.meteorTimer <= 0 && !this.netClient) {
       this.spawnMeteor(el);
       if (el > 35 && Math.random() < 0.35) this.spawnMeteor(el);
       this.meteorTimer = lerp(1.6, 0.55, clamp(el / 60, 0, 1)) * rand(0.75, 1.25);

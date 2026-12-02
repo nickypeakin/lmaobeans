@@ -555,7 +555,8 @@ export class Character {
   }
 
   knockback(n, s, up = 4.5, stunTime = 1.0) {
-    if (this.invuln > 0 || this.knockCooldown > 0 || !this.active) return;
+    // Another player's banana (or, on their screen, the host's bots) only moves when its owner says so.
+    if (this.puppet || this.invuln > 0 || this.knockCooldown > 0 || !this.active) return;
     _h.set(n.x, 0, n.z);
     if (_h.lengthSq() < 1e-4) _h.set(-Math.sin(this.facing), 0, -Math.cos(this.facing));
     _h.normalize();
@@ -746,7 +747,18 @@ export class Character {
 const _d = new THREE.Vector3();
 const _nn = new THREE.Vector3();
 
-/** Simple sphere-sphere pushing between characters, with dive tackles and head-stomping. */
+/** A dive that connects. Puppets belong to someone else: tell their owner instead. */
+function tackle(att, vic, n) {
+  if (att.puppet) return; // their own game reports their dives
+  if (vic.puppet) att.game.netHit(vic, n, 2.5, 3.5, 0.6);
+  else vic.knockback(n, 2.5, 3.5, 0.6);
+}
+
+/**
+ * Simple sphere-sphere pushing between characters, with dive tackles and head-stomping.
+ * In party matches, "puppets" (bananas run by another player's game) are immovable here:
+ * only the locally simulated one gets pushed.
+ */
 export function collideCharacters(chars) {
   const n = chars.length;
   for (let i = 0; i < n; i++) {
@@ -754,7 +766,7 @@ export function collideCharacters(chars) {
     if (!a.active || a.invuln > 0 || a.eliminated) continue;
     for (let j = i + 1; j < n; j++) {
       const b = chars[j];
-      if (!b.active || b.invuln > 0 || b.eliminated) continue;
+      if (!b.active || b.invuln > 0 || b.eliminated || (a.puppet && b.puppet)) continue;
       _d.subVectors(b.pos, a.pos);
       const R = a.radius + b.radius;
       const d2 = _d.lengthSq();
@@ -767,28 +779,32 @@ export function collideCharacters(chars) {
       _d.divideScalar(d);
       const overlap = R - d;
       if (_d.y > 0.65) {
+        if (b.puppet) continue;
         b.pos.addScaledVector(_d, overlap);
         if (b.vel.y < a.vel.y) b.vel.y = a.vel.y;
         b.grounded = true;
         b.groundCol = null;
         b.coyote = 0.1;
       } else if (_d.y < -0.65) {
+        if (a.puppet) continue;
         a.pos.addScaledVector(_d, -overlap);
         if (a.vel.y < b.vel.y) a.vel.y = b.vel.y;
         a.grounded = true;
         a.groundCol = null;
         a.coyote = 0.1;
       } else {
-        a.pos.addScaledVector(_d, -overlap * 0.5);
-        b.pos.addScaledVector(_d, overlap * 0.5);
+        const ka = a.puppet ? 0 : b.puppet ? 1 : 0.5;
+        const kb = 1 - ka;
+        a.pos.addScaledVector(_d, -overlap * ka);
+        b.pos.addScaledVector(_d, overlap * kb);
         const vrel = (b.vel.x - a.vel.x) * _d.x + (b.vel.y - a.vel.y) * _d.y + (b.vel.z - a.vel.z) * _d.z;
         if (vrel < 0) {
-          const jimp = -vrel * 0.6;
-          a.vel.addScaledVector(_d, -jimp);
-          b.vel.addScaledVector(_d, jimp);
+          const jimp = -vrel * 1.2;
+          a.vel.addScaledVector(_d, -jimp * ka);
+          b.vel.addScaledVector(_d, jimp * kb);
         }
-        if (a.state === 'dive' && b.state !== 'stun') b.knockback(_d, 2.5, 3.5, 0.6);
-        else if (b.state === 'dive' && a.state !== 'stun') a.knockback(_nn.copy(_d).negate(), 2.5, 3.5, 0.6);
+        if (a.state === 'dive' && b.state !== 'stun') tackle(a, b, _d);
+        else if (b.state === 'dive' && a.state !== 'stun') tackle(b, a, _nn.copy(_d).negate());
       }
     }
   }
