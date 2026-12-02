@@ -195,7 +195,12 @@ export function signTexture(text, { bg = '#ff5fa2', fg = '#ffffff', w = 512, h =
   g.fillStyle = bg;
   roundRect(g, 4, 4, w - 8, h - 8, 28);
   g.fill();
-  g.font = `700 ${size}px Fredoka, "Arial Rounded MT Bold", Arial, sans-serif`;
+  const font = (px) => `700 ${px}px Fredoka, "Arial Rounded MT Bold", Arial, sans-serif`;
+  g.font = font(size);
+  // Shrink long words to fit the banner.
+  const fit = w - 56;
+  const tw = g.measureText(text).width;
+  if (tw > fit) g.font = font(Math.floor((size * fit) / tw));
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineWidth = 10;

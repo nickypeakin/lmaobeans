@@ -69,6 +69,15 @@ export class UI {
       b.addEventListener('click', () => this.openPanel(this.panel === b.dataset.panel ? null : b.dataset.panel));
     }
     for (const b of document.querySelectorAll('.panel-close')) b.addEventListener('click', () => this.openPanel(null));
+    const card = this.$('player-card');
+    const toggleProfile = () => this.openPanel(this.panel === 'profile' ? null : 'profile');
+    card.addEventListener('click', toggleProfile);
+    card.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        toggleProfile();
+      }
+    });
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && this.panel) this.openPanel(null);
     });
@@ -213,12 +222,100 @@ export class UI {
       stats.appendChild(s);
     }
     info.append(name, rk, bar, stats);
-    el.append(badge, info);
+    const more = document.createElement('span');
+    more.className = 'pc-more';
+    more.setAttribute('aria-hidden', 'true');
+    more.textContent = '›';
+    el.append(badge, info, more);
+    this.cardData = { settings, rec };
+    if (this.panel === 'profile') this.renderProfile();
+  }
+
+  /** The opened player card: current and peak rank, the ladder, and match stats. */
+  renderProfile() {
+    const body = this.$('profile-body');
+    if (!body || !this.cardData) return;
+    const { rec } = this.cardData;
+    const now = rankOf(rec.rp);
+    const peak = rankOf(Math.max(rec.peak || 0, rec.rp));
+    body.textContent = '';
+    const div = (cls, text) => {
+      const d = document.createElement('div');
+      if (cls) d.className = cls;
+      if (text !== undefined) d.textContent = text;
+      return d;
+    };
+
+    const tiles = div('pf-ranks');
+    const tile = (label, rank, rp, note) => {
+      const t = div('pf-rank');
+      t.style.setProperty('--tier', rank.tier.color);
+      t.style.setProperty('--tier-dark', rank.tier.dark);
+      t.appendChild(div('pf-label', label));
+      const b = div('pf-badge');
+      b.innerHTML = badgeSVG(rank.ti, 76);
+      t.appendChild(b);
+      t.appendChild(div('pf-name', rank.name));
+      t.appendChild(div('pf-rp', `${rp.toLocaleString('en-US')} RP`));
+      if (note) t.appendChild(div('pf-note', note));
+      return t;
+    };
+    let nowNote;
+    if (now.next === null) nowNote = 'Top of the ladder';
+    else nowNote = `${(now.next - now.rp).toLocaleString('en-US')} RP to ${nextName(now)}`;
+    const current = tile('Current rank', now, now.rp, nowNote);
+    if (now.next !== null) {
+      const bar = div('rk-bar');
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.round(now.progress * 100)}%`;
+      fill.style.background = now.tier.color;
+      bar.appendChild(fill);
+      current.insertBefore(bar, current.lastChild);
+    }
+    const atPeak = peak.name === now.name;
+    tiles.append(current, tile('Peak rank', peak, peak.rp, atPeak ? "You're at your peak!" : 'Your best so far'));
+    body.appendChild(tiles);
+
+    // The whole ladder, with where you are and your best.
+    const ladder = div('pf-ladder');
+    TIERS.forEach((t, i) => {
+      const step = div('pf-step');
+      if (i === now.ti) step.classList.add('now');
+      if (i === peak.ti) step.classList.add('peak');
+      if (i > peak.ti) step.classList.add('locked');
+      const b = div('pf-step-badge');
+      b.innerHTML = badgeSVG(i, 34);
+      step.append(b, div('pf-step-name', t.name));
+      if (i === peak.ti) step.appendChild(div('pf-peak-mark', '★'));
+      step.title = i === now.ti ? `${t.name}: you're here` : i === peak.ti ? `${t.name}: your peak` : t.name;
+      ladder.appendChild(step);
+    });
+    body.appendChild(ladder);
+
+    const stats = div('pf-stats');
+    const matches = rec.matches || 0;
+    const wins = rec.wins || 0;
+    for (const [k, v] of [
+      ['MMR', (rec.mmr || 0).toLocaleString('en-US')],
+      ['Ranked matches', matches.toLocaleString('en-US')],
+      ['Wins', wins.toLocaleString('en-US')],
+      ['Win rate', matches ? `${Math.round((wins / matches) * 100)}%` : '–'],
+    ]) {
+      const s = div('pf-stat');
+      s.append(div('pf-stat-v', v), div('pf-stat-k', k));
+      stats.appendChild(s);
+    }
+    body.appendChild(stats);
+    body.appendChild(div('pf-foot', 'Rank and RP come from Ranked matches. Peak rank never goes down.'));
   }
 
   openPanel(name) {
     this.panel = name;
-    for (const id of ['customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    for (const id of ['profile', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    const card = this.$('player-card');
+    card.classList.toggle('open', name === 'profile');
+    card.setAttribute('aria-expanded', name === 'profile' ? 'true' : 'false');
+    if (name === 'profile') this.renderProfile();
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('on', b.dataset.panel === name);
     this.$('menu').classList.toggle('panel-open', !!name);
     if (name === 'leaderboard') this.loadBoard();

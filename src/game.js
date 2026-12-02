@@ -17,13 +17,19 @@ import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
 import { MeteorMayhem } from './levels/meteorMayhem.js';
 import { SummitStar } from './levels/summitStar.js';
+import { BananaSplit } from './levels/bananaSplit.js';
+import { PuckPanic } from './levels/puckPanic.js';
+import { CloudClimb } from './levels/cloudClimb.js';
 import { clamp, rand, pick, shuffle, formatTime, TAU, makeRng } from './utils.js';
 
+// Each round picks one of its maps per tournament (from the shared seed in party matches).
 const ROUNDS = [
-  { Level: WobbleRun, quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
-  { Level: MeteorMayhem, quota: (n) => Math.max(1, Math.ceil(n / 2)), goal: (q) => `Survive! The round ends when ${q} remain` },
-  { Level: SummitStar, quota: () => 1, goal: () => 'First to grab the Golden Star wins' },
+  { kind: 'race', maps: [WobbleRun, BananaSplit], quota: (n) => Math.max(2, Math.round(n * 0.65)), goal: (q) => `Top ${q} qualify` },
+  { kind: 'survival', maps: [MeteorMayhem, PuckPanic], quota: (n) => Math.max(1, Math.ceil(n / 2)), goal: (q) => `Survive! The round ends when ${q} remain` },
+  { kind: 'final', maps: [SummitStar, CloudClimb], quota: () => 1, goal: () => 'First to grab the Golden Star wins' },
 ];
+/** "Banana Split" -> "banana-split", for ?map= */
+export const mapId = (M) => M.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 const TOTAL_PLAYERS = 24;
 const PHASES = { intro: 0, countdown: 1, play: 2, roundEnd: 3, results: 4, over: 4 };
@@ -62,6 +68,9 @@ export class Game {
     this.auto = params.has('auto'); // debug: the player is driven by a bot
     this.timeScale = parseFloat(params.get('speed')) || 1;
     this.renderEvery = params.has('lowfps') ? 12 : 1; // debug: draw only every Nth frame
+    this.forceMap = params.get('map'); // debug: always play this map in its round
+    this.firstRound = Math.min(ROUNDS.length - 1, Math.max(0, parseInt(params.get('round'), 10) - 1 || 0)); // debug: start at round N
+    this.mapPicks = null;
     this.frameNo = 0;
     this.settings = loadSettings();
     // Low graphics: no smoothing, no shadows, fewer pixels. Kinder to school and older computers.
@@ -603,10 +612,26 @@ export class Game {
     this.ui.lobbyMsg(null);
     this.match = null;
     if (ranked) this.beginMatch();
-    this.round = 0;
+    this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * s.maps.length));
+    this.round = this.sync ? 0 : this.firstRound;
     this.ui.hide('menu');
     this.ui.hide('results');
     this.startRound();
+  }
+
+  /** Which map a round is played on this tournament. */
+  mapFor(round) {
+    const slot = ROUNDS[round];
+    if (!slot) return null;
+    if (this.sync) {
+      // Everyone in a party works this out from the same seed, so they all get the same map.
+      const r = makeRng(this.sync.seed + round * 7919 + 3);
+      return slot.maps[Math.floor(r() * slot.maps.length)];
+    }
+    const forced = this.forceMap && slot.maps.find((M) => mapId(M) === this.forceMap);
+    if (forced) return forced;
+    if (!this.mapPicks) this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * s.maps.length));
+    return slot.maps[this.mapPicks[round]];
   }
 
   startRound() {
@@ -615,7 +640,8 @@ export class Game {
     // Party matches seed everything random so every player's course plays out the same.
     const seed = sync ? sync.seed + this.round * 7919 : 0;
     this.levelRng = sync ? makeRng(seed + 1) : null;
-    this.setLevel(new def.Level(this));
+    const MapLevel = this.mapFor(this.round);
+    this.setLevel(new MapLevel(this));
     this.levelRng = null;
     const L = this.level;
     if (sync) {
@@ -1077,7 +1103,7 @@ export class Game {
       this.net.setStatus('menu'); // ready for the party's next match
       return;
     }
-    const next = ROUNDS[this.round + 1].Level.title;
+    const next = this.mapFor(this.round + 1).title;
     const playerIn = pc && q.includes(pc);
     const sub = `${q.length} of ${this.chars.length} bananas advance to Round ${this.round + 2}: ${next}`;
     let buttons;

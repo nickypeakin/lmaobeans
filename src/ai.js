@@ -302,11 +302,12 @@ export class Brain {
     }
     let best = null;
     let bestScore = -Infinity;
-    for (let k = 0; k < 12; k++) {
+    const care = 0.5 + this.skill;
+    for (let k = 0; k < 14; k++) {
       const t = solid[Math.floor(Math.random() * solid.length)];
       const dd = Math.hypot(t.x - c.pos.x, t.z - c.pos.z);
       if (dd > 12) continue;
-      const score = -0.22 * dd - 0.2 * t.d - 6 * L.pointDanger(t.x, t.z) * (0.5 + this.skill) + rand(0, 2.5);
+      const score = -0.22 * dd - 0.2 * t.d - 6 * L.pointDanger(t.x, t.z) * care - 1.6 * this.pathRisk(t.x, t.z) * care + rand(0, 2.5);
       if (score > bestScore) {
         bestScore = score;
         best = t;
@@ -314,6 +315,22 @@ export class Brain {
     }
     if (!best) best = solid[Math.floor(Math.random() * solid.length)];
     this.goal = new THREE.Vector3(best.x + rand(-0.5, 0.5), 0, best.z + rand(-0.5, 0.5));
+  }
+
+  /** How much of the straight walk to (x, z) crosses missing or crumbling floor. */
+  pathRisk(x, z) {
+    const c = this.c;
+    const L = this.L;
+    const dx = x - c.pos.x;
+    const dz = z - c.pos.z;
+    const n = Math.min(12, Math.ceil(Math.hypot(dx, dz) / 1.2));
+    let risk = 0;
+    for (let k = 1; k < n; k++) {
+      const t = L.tileAt(c.pos.x + (dx * k) / n, c.pos.z + (dz * k) / n);
+      if (!t) risk += 2;
+      else if (t.state !== 'solid') risk += 1;
+    }
+    return risk;
   }
 
   // ---------------------------------------------------------------- menu

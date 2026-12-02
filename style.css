@@ -1720,3 +1720,186 @@ kbd {
   justify-content: center;
   gap: 8px;
 }
+
+/* ------------------------------------------------------------------ player card (opened) */
+
+.pcard {
+  cursor: pointer;
+  transition: translate 0.15s ease;
+}
+
+.pcard:hover {
+  translate: 0 -2px;
+}
+
+.pcard:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.pc-more {
+  flex: none;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0ecff;
+  color: var(--purple);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.pcard.open .pc-more {
+  transform: rotate(90deg);
+}
+
+.pf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.pf-who .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(42, 31, 77, 0.15);
+}
+
+.pf-ranks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pf-rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 12px 10px 12px;
+  border-radius: 18px;
+  text-align: center;
+  background: #fff;
+  border: 2px solid #e6e0ff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tier) 22%, #fff), #fff 75%);
+  border-color: color-mix(in srgb, var(--tier) 55%, #fff);
+}
+
+.pf-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.pf-badge {
+  margin: 2px 0;
+  filter: drop-shadow(0 4px 0 rgba(42, 31, 77, 0.12));
+}
+
+.pf-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--tier-dark);
+}
+
+.pf-rp {
+  font-weight: 700;
+}
+
+.pf-rank .rk-bar {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.pf-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.pf-ladder {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 10px 6px 8px;
+  border-radius: 16px;
+  background: #f6f3ff;
+}
+
+.pf-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 12px;
+}
+
+.pf-step.locked {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+
+.pf-step.now {
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--purple);
+}
+
+.pf-step-name {
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.pf-peak-mark {
+  position: absolute;
+  top: -6px;
+  right: 2px;
+  color: #f7b500;
+  font-size: 0.95rem;
+  text-shadow: 0 1px 0 #fff;
+}
+
+.pf-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pf-stat {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f6f3ff;
+}
+
+.pf-stat-v {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.pf-stat-k {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
+
+.pf-foot {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.6;
+}

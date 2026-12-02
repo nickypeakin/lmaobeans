@@ -7,7 +7,7 @@ import { clamp, rand } from '../utils.js';
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
-function starGeometry() {
+export function starGeometry() {
   const s = new THREE.Shape();
   const n = 5;
   for (let i = 0; i < n * 2; i++) {

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=12" />
+    <link rel="stylesheet" href="style.css?v=13" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -39,7 +39,7 @@
     </div>
 
     <div id="menu" class="screen">
-      <div id="player-card" class="pcard" aria-label="Your player card"></div>
+      <div id="player-card" class="pcard" role="button" tabindex="0" aria-label="Open your player card" aria-expanded="false"></div>
 
       <nav class="menu-nav" aria-label="Menu">
         <button class="nav-btn" data-panel="customize">Customise</button>
@@ -60,6 +60,11 @@
         <div id="mode-cards" class="modes" role="radiogroup" aria-label="Game mode"></div>
         <button id="play-btn" class="btn primary big">Play</button>
       </div>
+
+      <aside id="panel-profile" class="side-panel hidden" aria-label="Player card">
+        <header><h2>Player card</h2><button class="panel-close" aria-label="Close">✕</button></header>
+        <div id="profile-body" class="pf-body"></div>
+      </aside>
 
       <aside id="panel-customize" class="side-panel hidden" aria-label="Customise">
         <header><h2>Customise</h2><button class="panel-close" aria-label="Close">✕</button></header>
@@ -93,10 +98,11 @@
         <header><h2>How to play</h2><button class="panel-close" aria-label="Close">✕</button></header>
         <div class="how">
           <ul>
-            <li><b>Round 1 · Wobble Run</b>: race to the finish. Only the fastest qualify.</li>
-            <li><b>Round 2 · Meteor Mayhem</b>: stay on the crumbling island while meteors rain down.</li>
-            <li><b>Final · Summit Star</b>: first to grab the Golden Star wins it all.</li>
+            <li><b>Round 1 · Race</b> (Wobble Run or Banana Split): race to the finish. Only the fastest qualify.</li>
+            <li><b>Round 2 · Survival</b> (Meteor Mayhem or Puck Panic): stay on your feet while the floor falls apart.</li>
+            <li><b>Final</b> (Summit Star or Cloud Climb): first to grab the Golden Star wins it all.</li>
           </ul>
+          <p class="field-note">Each round's map is picked at random when a show starts. Everyone in a party gets the same maps.</p>
           <p>
             <kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> or <kbd>Click</kbd> dive · mouse to look ·
             <kbd>Esc</kbd> pause · <kbd>M</kbd> mute.
@@ -259,31 +265,34 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=12",
-          "./src/ai.js": "./src/ai.js?v=12",
-          "./src/audio.js": "./src/audio.js?v=12",
-          "./src/camera.js": "./src/camera.js?v=12",
-          "./src/character.js": "./src/character.js?v=12",
-          "./src/env.js": "./src/env.js?v=12",
-          "./src/game.js": "./src/game.js?v=12",
-          "./src/health.js": "./src/health.js?v=12",
-          "./src/input.js": "./src/input.js?v=12",
-          "./src/materials.js": "./src/materials.js?v=12",
-          "./src/names.js": "./src/names.js?v=12",
-          "./src/net.js": "./src/net.js?v=12",
-          "./src/netmatch.js": "./src/netmatch.js?v=12",
-          "./src/particles.js": "./src/particles.js?v=12",
-          "./src/physics.js": "./src/physics.js?v=12",
-          "./src/ranked.js": "./src/ranked.js?v=12",
-          "./src/ui.js": "./src/ui.js?v=12",
-          "./src/utils.js": "./src/utils.js?v=12",
-          "./src/viewguard.js": "./src/viewguard.js?v=12",
-          "./src/levels/level.js": "./src/levels/level.js?v=12",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=12",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=12",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=12",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=12",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=12"
+          "./src/main.js": "./src/main.js?v=13",
+          "./src/ai.js": "./src/ai.js?v=13",
+          "./src/audio.js": "./src/audio.js?v=13",
+          "./src/camera.js": "./src/camera.js?v=13",
+          "./src/character.js": "./src/character.js?v=13",
+          "./src/env.js": "./src/env.js?v=13",
+          "./src/game.js": "./src/game.js?v=13",
+          "./src/health.js": "./src/health.js?v=13",
+          "./src/input.js": "./src/input.js?v=13",
+          "./src/materials.js": "./src/materials.js?v=13",
+          "./src/names.js": "./src/names.js?v=13",
+          "./src/net.js": "./src/net.js?v=13",
+          "./src/netmatch.js": "./src/netmatch.js?v=13",
+          "./src/particles.js": "./src/particles.js?v=13",
+          "./src/physics.js": "./src/physics.js?v=13",
+          "./src/ranked.js": "./src/ranked.js?v=13",
+          "./src/ui.js": "./src/ui.js?v=13",
+          "./src/utils.js": "./src/utils.js?v=13",
+          "./src/viewguard.js": "./src/viewguard.js?v=13",
+          "./src/levels/bananaSplit.js": "./src/levels/bananaSplit.js?v=13",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=13",
+          "./src/levels/level.js": "./src/levels/level.js?v=13",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=13",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=13",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=13",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=13",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=13",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=13"
         }
       }
     </script>

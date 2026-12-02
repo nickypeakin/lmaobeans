@@ -70,7 +70,7 @@ Tips:
 
 The main menu is a lobby with your banana standing in the middle.
 
-- **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins.
+- **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, and your MMR, ranked matches, wins and win rate.
 - **Customise**: change your name, colour and hat. Your banana updates as you go.
 - **Friends**: your party, friend requests, friends and who's online right now.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
@@ -112,9 +112,9 @@ Every ranked match costs an entry fee, so your match RP starts negative. Each ro
 
 | Round | RP |
 | --- | --- |
-| Wobble Run | Qualify +15, plus +15 / +12 / +10 for 1st / 2nd / 3rd, +6 for top 5, +3 for top 10. Miss the cut: +1 per checkpoint reached. |
-| Meteor Mayhem | Survive +25, or +2 for each player you outlasted. |
-| Summit Star | Grab the Golden Star +80, or +10 for making the final. |
+| Race (round 1) | Qualify +15, plus +15 / +12 / +10 for 1st / 2nd / 3rd, +6 for top 5, +3 for top 10. Miss the cut: +1 per checkpoint reached. |
+| Survival (round 2) | Survive +25, or +2 for each player you outlasted. |
+| Final | Grab the Golden Star +80, or +10 for making the final. |
 
 How ranks work:
 - Bronze to Diamond each have four divisions, IV to I.
@@ -136,9 +136,19 @@ After you hit **Play** you land in the lobby, a plaza where you can run around w
 
 ## The rounds
 
-1. **Wobble Run** (race). Get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish. The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
-2. **Meteor Mayhem** (survival). Meteors crack the tiled island and the edges keep crumbling away. Stay on until half the field is gone or the 75s timer runs out.
-3. **Summit Star** (final). Climb the bumper ramp, cross the hammer bridge and the floating blocks, then grab the Golden Star on the summit to win.
+Every show has three rounds, and each round is played on one of two maps, picked at random when the show starts. In a party, everyone gets the same maps.
+
+**Round 1: race.** The top 16 qualify. Once you qualify, the camera switches to the racers still on the course.
+- **Wobble Run**: get past three spinners, a punch bridge, sliding platforms over the goo, Boulder Hill, three turntables and the Piston Hop, then ride the bounce pad up to the finish.
+- **Banana Split**: squeeze through the gaps in the sliding peel walls, then pick a path at the split (hop the bobbing scoops on the left or jump the spinners on the beam on the right). Bounce up the three-step ladder, cross the rocking bridge and get past the pop-up pegs to the finish.
+
+**Round 2: survival.** Stay on until half the field is gone or the 75s timer runs out.
+- **Meteor Mayhem**: meteors crack the tiled island and the edges keep crumbling away.
+- **Puck Panic**: giant pucks slide round an ice rink and bump you off. The floor drops out in patterns (stripes, halves, rings and more) that flash red first, then comes back. The edge crumbles in four times, and a fourth puck drops in at 30s.
+
+**Round 3: the final.** First to grab the Golden Star wins. If time runs out, whoever is closest to it wins.
+- **Summit Star**: climb the bumper ramp, cross the hammer bridge and the floating blocks, then grab the star on the summit.
+- **Cloud Climb**: jump the rolling bars, ride the lifts up three floors, time the snap bridge (its pieces slide away and back) and get past the orbiting bumpers to the star.
 
 If you're eliminated, you can keep spectating or head back to the menu. Your name, colour, hat and mute setting are saved in your browser.
 
@@ -171,26 +181,31 @@ src/
     level.js          base class and building helpers
     menuStage.js      island behind the main menu
     lobby.js          pre-game lobby plaza
-    wobbleRun.js      round 1
-    meteorMayhem.js   round 2
-    summitStar.js     round 3
+    wobbleRun.js      round 1 (race)
+    bananaSplit.js    round 1 (race)
+    meteorMayhem.js   round 2 (survival)
+    puckPanic.js      round 2 (survival)
+    summitStar.js     round 3 (final)
+    cloudClimb.js     round 3 (final)
 ```
 
-### Adding a round
+### Adding a map
 
-1. Subclass `Level`.
-2. Build the course with `this.box(...)` and `this.cyl(...)`. Pass `poseAt(t, pos, quat)` to make a piece move. Bots can query future poses, which is how they time their jumps.
-3. Fill in `spawns`, `waypoints` and `checkpoints`.
-4. Add the round to `ROUNDS` in `src/game.js`.
+1. Subclass `Level` and give it a `static title`.
+2. Build the course with `this.box(...)` and `this.cyl(...)`. Pass `poseAt(t, pos, quat)` to make a piece move. Bots can query future poses, which is how they time their jumps. Because moving pieces depend only on the clock, party players see them in the same place without sending anything over the network.
+3. Fill in `spawns`, `waypoints` and `checkpoints`. A final also needs `starPos` and a `star` mesh. A survival map needs `tileAt`, `solidTiles`, `pointDanger` and `meteorDanger` for the bots.
+4. Add it to its round's `maps` list in `ROUNDS` in `src/game.js`, and to the import map in `index.html`.
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=12`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
+`index.html` stamps every script with a version number (`?v=13`) through its import map, so players' browsers fetch fresh files instead of cached ones. Bump the number when you publish changes, and add any new module to the import map.
 
 ## Debug URL options
 
 - `?auto` lets a bot drive your character, so you can watch a whole tournament hands-free.
 - `?speed=2` runs the simulation at 2× speed.
+- `?map=banana-split` always plays that map in its round (the map's name in lower case, with dashes). Ignored in party matches.
+- `?round=2` starts the show at round 2 (or 3), so you can try a map without playing the rounds before it. Ignored in party matches.
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
 - `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customise keeps it on.
