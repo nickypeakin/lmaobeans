@@ -652,74 +652,14 @@ kbd {
   justify-content: center;
 }
 
-/* ------------------------------------------------------------ touch */
-
-#touch {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 6;
-}
-
-#stick {
-  position: absolute;
-  left: 28px;
-  bottom: 28px;
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
-  border: 3px solid rgba(255, 255, 255, 0.6);
-  pointer-events: auto;
-  touch-action: none;
-}
-
-#knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 4px 0 rgba(42, 31, 77, 0.2);
-}
-
-.tbtn {
-  position: absolute;
-  pointer-events: auto;
-  touch-action: none;
-  border: 0;
-  border-radius: 50%;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
-}
-
-#t-jump {
-  right: 28px;
-  bottom: 36px;
-  width: 96px;
-  height: 96px;
-  font-size: 1.1rem;
-  background: var(--pink);
-  box-shadow: 0 6px 0 #c93c7d;
-}
-
-#t-dive {
-  right: 138px;
-  bottom: 22px;
-  width: 72px;
-  height: 72px;
-  font-size: 0.95rem;
-  background: var(--purple);
-  box-shadow: 0 5px 0 #5a3fd0;
-}
-
-.tbtn.on {
-  transform: translateY(4px);
-  box-shadow: none;
+.kbm-note {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff3b0;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .fatal {

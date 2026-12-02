@@ -139,7 +139,6 @@ export class Game {
     requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - this.last) / 1000) * this.timeScale;
     this.last = now;
-    this.input.poll();
     this.update(dt);
     this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
@@ -328,7 +327,7 @@ export class Game {
   update(dt) {
     this.stateTime += dt;
     const inp = this.input;
-    if (inp.pressed('Escape') || inp.pressed('KeyP') || inp.pressed('PadStart')) {
+    if (inp.pressed('Escape') || inp.pressed('KeyP')) {
       // Esc that just released pointer lock already paused the game.
       if (performance.now() - inp.lastUnlock > 250) this.togglePause();
     }
@@ -355,7 +354,7 @@ export class Game {
           this.camera.lookAt(look);
           this.shadowFocus.copy(look);
         }
-        const skip = this.stateTime > 0.4 && (inp.pressed('Space') || inp.pressed('Enter') || inp.clicked || inp.pressed('PadJump'));
+        const skip = this.stateTime > 0.4 && (inp.pressed('Space') || inp.pressed('Enter') || inp.clicked);
         if (k >= 1 || skip) this.beginCountdown();
         break;
       }
@@ -706,7 +705,7 @@ export class Game {
 
   handleSpectateInput() {
     if (!this.spectating) return;
-    if (this.input.pressed('Space') || this.input.clicked || this.input.pressed('PadJump')) {
+    if (this.input.pressed('Space') || this.input.clicked) {
       this.spectateTarget = this.pickSpectate(true);
       if (this.state === 'play') this.ui.spectate(this.spectateTarget?.name, this.spectateNote());
     }

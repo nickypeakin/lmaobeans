@@ -128,18 +128,23 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   root.add(tilt);
   const squash = new THREE.Group();
   tilt.add(squash);
+  // The round body sits up on short legs; face and hat ride along with it.
+  const torso = new THREE.Group();
+  torso.position.y = 0.1;
+  torso.scale.setScalar(0.82);
+  squash.add(torso);
 
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 });
   const body = new THREE.Mesh(geo('body', () => new THREE.SphereGeometry(0.58, 32, 22)), bodyMat);
   body.scale.set(1, 0.93, 1);
   body.castShadow = true;
-  squash.add(body);
+  torso.add(body);
 
   const bellyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(WHITE, 0.6), roughness: 0.5 });
   const belly = new THREE.Mesh(geo('belly', () => new THREE.SphereGeometry(0.4, 22, 16)), bellyMat);
   belly.scale.set(0.95, 0.85, 0.6);
   belly.position.set(0, -0.17, 0.33);
-  squash.add(belly);
+  torso.add(belly);
 
   const eyeWhite = mat('#ffffff', { roughness: 0.25 });
   const dark = mat('#1d1b2e', { roughness: 0.3 });
@@ -155,36 +160,63 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
     const shine = new THREE.Mesh(geo('shine', () => new THREE.SphereGeometry(0.024, 8, 6)), eyeWhite);
     shine.position.set(0.025, 0.04, 0.125);
     eye.add(w, p, shine);
-    squash.add(eye);
+    torso.add(eye);
     eyes.push(eye);
   }
 
   const smile = new THREE.Mesh(geo('smile', () => new THREE.TorusGeometry(0.075, 0.022, 6, 14, Math.PI)), dark);
   smile.rotation.z = Math.PI;
   smile.position.set(0, -0.05, 0.572);
-  squash.add(smile);
+  torso.add(smile);
 
   const cheekMat = mat('#ff8fb1', { roughness: 0.6 });
   for (const s of [-1, 1]) {
     const cheek = new THREE.Mesh(geo('cheek', () => new THREE.SphereGeometry(0.075, 10, 8)), cheekMat);
     cheek.scale.set(1, 0.6, 0.4);
     cheek.position.set(s * 0.33, -0.03, 0.47);
-    squash.add(cheek);
+    torso.add(cheek);
   }
 
-  const footMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.72), roughness: 0.5 });
-  const feet = [];
+  const limbMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.82), roughness: 0.45 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.5 });
+  const glove = mat('#ffffff', { roughness: 0.4 });
+
+  // Legs pivot at the hips; each is a stubby capsule ending in a round shoe.
+  const legs = [];
   for (const s of [-1, 1]) {
-    const f = new THREE.Mesh(geo('foot', () => new THREE.SphereGeometry(0.15, 14, 10)), footMat);
-    f.scale.set(1, 0.6, 1.35);
-    f.position.set(s * 0.22, -0.47, 0.06);
-    f.castShadow = true;
-    tilt.add(f);
-    feet.push(f);
+    const hip = new THREE.Group();
+    hip.position.set(s * 0.17, -0.25, 0);
+    const leg = new THREE.Mesh(geo('leg', () => new THREE.CapsuleGeometry(0.075, 0.12, 4, 10)), limbMat);
+    leg.position.y = -0.11;
+    leg.castShadow = true;
+    const shoe = new THREE.Mesh(geo('shoe', () => new THREE.SphereGeometry(0.13, 14, 10)), shoeMat);
+    shoe.scale.set(1, 0.62, 1.4);
+    shoe.position.set(0, -0.225, 0.05);
+    shoe.castShadow = true;
+    hip.add(leg, shoe);
+    tilt.add(hip);
+    legs.push(hip);
   }
 
-  const prop = addHat(squash, hat, accent);
-  return { root, tilt, squash, body, eyes, feet, prop };
+  // Arms pivot at the shoulders; each is a capsule with a white mitten.
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.4, 0.06, 0);
+    const arm = new THREE.Mesh(geo('arm', () => new THREE.CapsuleGeometry(0.062, 0.17, 4, 10)), limbMat);
+    arm.position.y = -0.13;
+    arm.castShadow = true;
+    const hand = new THREE.Mesh(geo('hand', () => new THREE.SphereGeometry(0.095, 14, 10)), glove);
+    hand.position.y = -0.29;
+    hand.castShadow = true;
+    shoulder.add(arm, hand);
+    shoulder.rotation.z = s * 0.35;
+    squash.add(shoulder);
+    arms.push(shoulder);
+  }
+
+  const prop = addHat(torso, hat, accent);
+  return { root, tilt, squash, torso, body, eyes, legs, arms, prop };
 }
 
 function makeNameTag(name, isPlayer) {
@@ -558,11 +590,56 @@ export class Character {
     m.squash.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5);
     m.squash.position.y = bob + Math.min(0, s) * 0.3;
 
-    const sw = walking ? Math.sin(this.walk) * 0.22 : 0;
-    m.feet[0].position.z = 0.06 + sw;
-    m.feet[1].position.z = 0.06 - sw;
-    m.feet[0].position.y = -0.47 + (walking ? Math.max(0, Math.cos(this.walk)) * 0.06 : 0);
-    m.feet[1].position.y = -0.47 + (walking ? Math.max(0, -Math.cos(this.walk)) * 0.06 : 0);
+    // Limb poses: [left arm splay, left arm swing, right splay, right swing, left leg, right leg].
+    const st = this.state;
+    const k = Math.min(1, hs / 6);
+    const sinW = Math.sin(this.walk);
+    let aS = 0.35;
+    let aL = 0;
+    let aR = 0;
+    let lL = 0;
+    let lR = 0;
+    let rate = 14;
+    if (st === 'stun') {
+      const f = time * 19;
+      aS = 1.3 + Math.sin(f) * 0.7;
+      aL = Math.sin(f * 1.3) * 1.2;
+      aR = -Math.sin(f * 1.1) * 1.2;
+      lL = Math.sin(f) * 0.9;
+      lR = -Math.sin(f) * 0.9;
+      rate = 30;
+    } else if (st === 'dive' || st === 'slide') {
+      aS = 0.25;
+      aL = aR = -2.85;
+      lL = 0.25;
+      lR = 0.45;
+    } else if (!this.grounded) {
+      aS = 2.2;
+      aL = aR = -0.25;
+      lL = -0.55;
+      lR = 0.35;
+      rate = 10;
+    } else if (walking) {
+      aS = 0.3;
+      aL = sinW * 0.95 * k;
+      aR = -sinW * 0.95 * k;
+      lL = -sinW * 0.75 * k;
+      lR = sinW * 0.75 * k;
+      rate = 30;
+    } else {
+      aS = 0.35 + Math.sin(time * 2.1 + this.walk) * 0.06;
+    }
+    const [armL, armR] = m.arms;
+    const [legL, legR] = m.legs;
+    armL.rotation.z = damp(armL.rotation.z, -aS, rate, dt);
+    armR.rotation.z = damp(armR.rotation.z, aS, rate, dt);
+    armL.rotation.x = damp(armL.rotation.x, aL, rate, dt);
+    armR.rotation.x = damp(armR.rotation.x, aR, rate, dt);
+    legL.rotation.x = damp(legL.rotation.x, lL, rate, dt);
+    legR.rotation.x = damp(legR.rotation.x, lR, rate, dt);
+    // Lift the trailing foot a touch so steps read clearly.
+    legL.position.y = -0.25 + (walking ? Math.max(0, Math.cos(this.walk)) * 0.05 : 0);
+    legR.position.y = -0.25 + (walking ? Math.max(0, -Math.cos(this.walk)) * 0.05 : 0);
 
     if (this.state === 'stun') {
       this.tumble += dt * (this.grounded ? 7 : 13);

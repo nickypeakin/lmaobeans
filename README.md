@@ -28,14 +28,16 @@ The game is fully static. In the repo, go to **Settings → Pages**, pick the br
 
 ## Controls
 
-| Action | Keyboard / mouse | Gamepad | Touch |
-| --- | --- | --- | --- |
-| Move | WASD / arrow keys | Left stick | Left-side joystick |
-| Look | Mouse (click to lock) or Q / E | Right stick | Drag on the right side |
-| Jump | Space | A / Cross | JUMP button |
-| Dive / tackle | Shift or left click | B / X (Circle / Square) or RT | DIVE button |
-| Pause | Esc / P | Start | Pause button |
-| Mute | M | | Speaker button |
+The game is played with a keyboard and mouse.
+
+| Action | Control |
+| --- | --- |
+| Move | WASD / arrow keys |
+| Look | Mouse (click to lock the pointer, or hold and drag), or Q / E |
+| Jump | Space |
+| Dive / tackle | Shift or left click |
+| Pause | Esc / P |
+| Mute | M |
 
 Tips:
 - Dive while you're in the air to stretch a jump.
@@ -54,16 +56,16 @@ If you're eliminated, you can keep spectating or head back to the menu. Your nam
 
 ```
 index.html            page shell, HUD and menus
-style.css             UI styling, including the phone layout
+style.css             UI styling
 vendor/               three.js r170 (MIT, see THREE_LICENSE)
 src/
   main.js             entry point
   game.js             tournament flow, rounds, camera and HUD wiring
   physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
-  character.js        wobbler model, movement, jump/dive/stun, tackles
+  character.js        wobbler model (round body, arms, legs), movement, tackles
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera with wall avoidance
-  input.js            keyboard, mouse, touch and gamepad
+  input.js            keyboard and mouse
   audio.js            synthesized sound effects and music (WebAudio)
   particles.js        instanced puffs, sparks and confetti
   env.js              sky, clouds, goo sea and decorations

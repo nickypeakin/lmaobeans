@@ -34,6 +34,12 @@ export class UI {
   }
 
   buildMenu(settings, { onChange, onPlay }) {
+    // No mouse at all (phones, tablets): say up front what the game needs.
+    try {
+      if (!matchMedia('(any-pointer: fine)').matches) this.toggle('kbm-note', true);
+    } catch {
+      /* matchMedia unavailable: skip the note */
+    }
     const name = this.$('name-input');
     name.value = settings.name;
     name.addEventListener('input', () => {
@@ -88,7 +94,6 @@ export class UI {
 
   setHud(on) {
     this.toggle('hud', on);
-    this.toggle('touch', on && this.g.input.isTouch);
   }
 
   setTop(round, status, timer) {
@@ -141,7 +146,7 @@ export class UI {
     }
     const b = document.createElement('b');
     b.textContent = name;
-    el.append('Spectating ', b, this.g.input.isTouch ? ' · tap to switch' : ' · click or Space to switch');
+    el.append('Spectating ', b, ' · click or Space to switch');
   }
 
   showIntro({ round, total, name, desc, goal, spectating }) {
