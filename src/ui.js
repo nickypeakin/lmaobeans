@@ -467,6 +467,46 @@ export class UI {
     });
   }
 
+  /**
+   * The part of the screen the menu leaves clear for your peanut (px): right of an open
+   * panel and left of the Play box on wide screens, between the top buttons and the Play
+   * box on phones. Alone with nothing open, it's centred.
+   */
+  menuFrame(party, wide) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const rect = (e) => {
+      if (!e || e.classList.contains('hidden')) return null;
+      const r = e.getBoundingClientRect();
+      return r.width && r.height ? r : null;
+    };
+    const nav = rect(document.querySelector('.menu-nav'));
+    const play = rect(document.querySelector('.play-box'));
+    const panel = this.panel ? rect(this.$('panel-' + this.panel)) : null;
+    let left = 12;
+    let right = W - 12;
+    let top = nav ? nav.bottom + 8 : 0;
+    let bottom = H;
+    if (wide) {
+      if (play && play.left > W * 0.45) right = play.left - 12;
+      if (panel && panel.left < W * 0.3) left = panel.right + 12;
+      else if (!party) left = Math.max(12, W - right);
+    } else {
+      const chip = rect(this.$('version-chip'));
+      if (chip && chip.top < H * 0.5) top = Math.max(top, chip.bottom + 6);
+      if (play && play.top > H * 0.3) bottom = play.top - 4;
+    }
+    if (right - left < 140) {
+      left = 12;
+      right = W - 12;
+    }
+    if (bottom - top < 120) {
+      top = 0;
+      bottom = H;
+    }
+    return { left, right, top, bottom };
+  }
+
   /** The clear strip between the menu buttons and the Shop panel (px from the top), for the camera on phones. */
   shopWindow() {
     const nav = document.querySelector('.menu-nav');
@@ -704,6 +744,8 @@ export class UI {
     const label = mode === 'ranked' ? 'Ranked' : 'Unranked';
     strip.innerHTML = '';
     strip.classList.toggle('hidden', !p);
+    // Your party's peanuts stand where the logo is: it steps aside for them.
+    this.$('menu').classList.toggle('in-party', members.length > 1);
     this.toggle('mode-cards', !p || p.isLeader);
     // "Play with friends", or your party's code once you have one.
     fb.classList.toggle('hidden', !!search);

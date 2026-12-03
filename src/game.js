@@ -15,7 +15,7 @@ import { RankedStore, rankOf, raceRP, RP, fmtRP, botLevel } from './ranked.js';
 import { Net, cleanName } from './net.js';
 import { MatchSync, applyPuppet, unpackTiles } from './netmatch.js';
 import { Health } from './health.js';
-import { MenuStage } from './levels/menuStage.js';
+import { MenuStage, PARTY_SPOTS } from './levels/menuStage.js';
 import { Lobby } from './levels/lobby.js';
 import { WobbleRun } from './levels/wobbleRun.js';
 import { MeteorMayhem } from './levels/meteorMayhem.js';
@@ -74,11 +74,6 @@ const PRACTICE_FIELD = { race: 24, survival: 16, final: 8 };
 const PRACTICE_LABELS = { race: 'Round 1 · Race', survival: 'Round 2 · Survival', final: 'Final' };
 const PHASES = { intro: 0, countdown: 1, play: 2, roundEnd: 3, results: 4, over: 4 };
 // Where your party's peanuts stand on the main menu stage, next to yours.
-const PARTY_SPOTS = [
-  [-2.3, -0.4],
-  [2.3, -0.4],
-  [-4.1, -1.3],
-];
 // The game's old name lives on in its save keys, so nobody loses their settings or RP.
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
@@ -238,7 +233,6 @@ export class Game {
       net: this.net,
     });
     this.ranked.setProfile(this.settings);
-    this.menuShift = 0;
     this.menuCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), ready: false }; // eased, so panels glide it
     this.refreshModes();
     this.ranked.onChange(() => {
@@ -406,12 +400,6 @@ export class Game {
     this.preview.place(0, 1.2, 0, 0);
     this.preview.brain = new Brain(this.preview, this.level, 'preview');
     this.preview.showcase = true;
-    makeBots(7).forEach((p, i) => {
-      const c = this.makeChar(p);
-      const a = Math.PI * (1.1 + (0.8 * i) / 6); // behind your peanut, away from the camera
-      c.place(Math.cos(a) * 5.5, 0.6, Math.sin(a) * 5.5, rand(0, TAU));
-      c.brain = new Brain(c, this.level, 'menu');
-    });
     this.syncMenuParty();
     this.ui.show('menu');
     this.ui.measureNav();
@@ -436,6 +424,7 @@ export class Game {
       c.menuTag = true;
       return c;
     });
+    if (this.level.setPartyCount) this.level.setPartyCount(this.partyChars.length);
   }
 
   refreshModes() {
@@ -1760,30 +1749,51 @@ export class Game {
     this.shadowFocus.copy(f.pos);
   }
 
-  /** Main lobby camera: your peanut front and centre, sliding aside when a panel opens. */
+  /**
+   * Main lobby camera: your peanut (and your party's) framed in the part of the screen the
+   * menu leaves clear: big in the middle on its own, beside an open panel, the whole group
+   * when friends are in.
+   */
   updateMenuCamera(dt) {
     const wide = this.camera.aspect > 1.05;
     const t = this.level.time;
-    const sway = Math.sin(t * 0.3) * 0.2;
-    const target = wide && this.ui.panel ? 1.5 : 0;
-    this.menuShift += (target - this.menuShift) * Math.min(1, dt * 6);
-    const x = -this.menuShift;
-    const pos = _v.set(x + sway, 1.8, 4.5);
-    const look = _v2.set(x, 1.35, 0);
+    const sway = Math.sin(t * 0.3) * 0.12;
+    const pos = _v;
+    const look = _v2;
+    const tv = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const win = !wide && this.ui.panel === 'shop' ? this.ui.shopWindow() : null;
     if (win) {
       // The Shop covers the bottom half: frame your peanut in the gap above it.
       const H = window.innerHeight;
-      const tanH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-      const d = clamp((2.1 * H) / (1.6 * Math.max(80, win[1] - win[0]) * tanH), 3.2, 12);
-      const dy = (0.5 - (win[0] + win[1]) / 2 / H) * 2 * d * tanH;
+      const d = clamp((2.1 * H) / (1.6 * Math.max(80, win[1] - win[0]) * tv), 3.2, 12);
+      const dy = (0.5 - (win[0] + win[1]) / 2 / H) * 2 * d * tv;
       pos.set(sway * 0.5, 1.3, d);
       look.set(0, 1.0 - dy, 0);
-    } else if (!wide) {
-      // Step back a little when your party is standing beside you.
-      const back = this.partyChars.length ? 2.2 : 0;
-      pos.set(sway, 1.75 + back * 0.2, 4.8 + back);
-      look.set(0, 1.05, 0);
+    } else {
+      const party = this.partyChars.length > 0;
+      const fr = this.ui.menuFrame(party, wide);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const th = tv * this.camera.aspect;
+      let L = -0.7;
+      let R = 0.7;
+      for (const c of this.partyChars) {
+        const x = c.brain && c.brain.home ? c.brain.home.x : c.pos.x;
+        L = Math.min(L, x - 0.7);
+        R = Math.max(R, x + 0.7);
+      }
+      // The clear area in screen terms (-1 to 1 across, 1 to -1 down).
+      const nl = (fr.left / W) * 2 - 1;
+      const nr = (fr.right / W) * 2 - 1;
+      const nt = 1 - (fr.top / H) * 2;
+      const nb = 1 - (fr.bottom / H) * 2;
+      // Far enough back that everyone fits across, and your peanut fits top to bottom.
+      const base = wide ? (party ? 4.0 : 3.1) : party ? 5.2 : 4.4;
+      const D = Math.min(wide ? 9 : 8, Math.max(base, (R - L) / (th * Math.max(0.2, nr - nl)), 1.9 / (tv * Math.max(0.2, nt - nb))));
+      const cx = (L + R) / 2 - (D * th * (nl + nr)) / 2;
+      const cy = 1.05 - (D * tv * (nt + nb)) / 2;
+      pos.set(cx + sway, cy + 0.2 + D * 0.08, D);
+      look.set(cx, cy, 0);
     }
     const mc = this.menuCam;
     if (!mc.ready || this.stateTime < 0.05) {

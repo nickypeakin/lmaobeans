@@ -1,11 +1,10 @@
 {
-  "version": 20,
+  "version": 21,
   "date": "2026-12-03",
   "notes": [
-    "Play with friends: a new button under Play. Make a party and you get a short code like K7P-Q2M. Friends type it in and join you.",
-    "Party codes work on the website and inside Claude. On the website you can still send the party link instead.",
-    "Online play on the website now stays connected to both game servers at once, so friends no longer miss each other when they land on different ones.",
-    "If only one server works on your network, the Online tab tells you.",
-    "On phones, menu panels are solid so the Play box doesn't show through."
+    "A new main lobby: a simple studio. Your peanut stands big in the middle on a turning platform, against a soft violet and pink backdrop.",
+    "Friends in your party get little platforms that pop up beside yours, and the camera fits the whole party on screen.",
+    "With a panel open, your peanut moves into the space beside it instead of hiding behind it.",
+    "The lobby is much lighter on your computer (about a tenth of the drawing work), so it runs better on older and school machines."
   ]
 }

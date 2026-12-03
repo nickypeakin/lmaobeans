@@ -241,7 +241,8 @@ kbd {
   transition: opacity 0.2s;
 }
 
-#menu.panel-open .menu-brand {
+#menu.panel-open .menu-brand,
+#menu.in-party .menu-brand {
   opacity: 0;
 }
 

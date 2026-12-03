@@ -77,7 +77,7 @@ Tips:
 
 ## The main lobby
 
-The main menu is a fairground on a floating island at sunset. Your peanut stands on a light-up turntable in the middle, and the other peanuts wander between the Ferris wheel, the Bean Shop stall and the big top while searchlights sweep the sky.
+The main menu is a simple studio. Your peanut stands big in the middle on a slowly turning platform, against a soft violet-to-pink backdrop with a few jelly beans drifting far behind. When friends join your party, little platforms pop up beside yours and their peanuts stand on them. The camera keeps everyone in the clear part of the screen: centred when you're on your own, beside a panel when one is open, and pulled back to fit the whole party.
 
 - **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, your MMR, ranked matches, wins and win rate, and **Your records**.
 - **Shop** (with your Beans next to it): spend Beans on cosmetics. See [Beans and the Shop](#beans-and-the-shop).
@@ -259,7 +259,7 @@ src/
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
-    menuStage.js      the fairground behind the main menu
+    menuStage.js      the studio behind the main menu
     lobby.js          pre-game lobby plaza
     wobbleRun.js      round 1 (race)
     sundaeSplit.js    round 1 (race)
@@ -284,7 +284,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=20`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=21`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
