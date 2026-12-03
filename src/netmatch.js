@@ -1,4 +1,5 @@
 import { wrapAngle, lerp } from './utils.js';
+import { encodeLook } from './cosmetics.js';
 
 /**
  * Keeps a party match in step. The party leader's game is the host: it runs the
@@ -120,7 +121,7 @@ export class MatchSync {
     this.seed = info.seed;
     this.mode = info.mode;
     this.lvl = info.lvl;
-    this.roster = info.roster; // [{peer, uid, name, color, hat}]
+    this.roster = info.roster; // [{peer, uid, name, color, hat, look}]
     this.sendT = 0;
     this.fin = []; // participant indexes in finish order this round
     this.out = []; // participant indexes in elimination order this round
@@ -169,7 +170,7 @@ export class MatchSync {
       seed: this.seed,
       mode: this.mode,
       lvl: this.lvl,
-      ro: this.roster.map((m) => [m.peer, m.uid, m.name, m.color, m.hat]),
+      ro: this.roster.map((m) => [m.peer, m.uid, m.name, m.color, m.hat, encodeLook(m.look)]),
       ph: phase,
       r: g.round,
       lt: L ? r(L.time * 100) : 0,

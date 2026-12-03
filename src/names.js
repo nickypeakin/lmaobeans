@@ -1,4 +1,5 @@
 import { rrand, rpick, shuffle } from './utils.js';
+import { ALL_HATS, FREE_HATS, PREMIUM_HATS, botLook } from './cosmetics.js';
 
 export const NAMES = [
   'Pudding', 'Sir Wobbles', 'Gumdrop', 'Noodle', 'Biscuit', 'Mochi', 'Pickles', 'Zippy', 'Waffles',
@@ -14,7 +15,8 @@ export const COLORS = [
   '#2fd3c9', '#ffb3d9', '#a3e635', '#f472b6', '#60a5fa', '#c084fc', '#34d399',
 ];
 
-export const HATS = ['none', 'party', 'propeller', 'tophat', 'leaf', 'horns', 'bow', 'antenna'];
+// Every hat a peanut can wear: the free ones plus the Shop's. Used to check names from the network.
+export const HATS = ALL_HATS;
 
 /**
  * `level` toughens the field for ranked play: 0 = Bronze/unranked … 5 = Master.
@@ -30,7 +32,8 @@ export function makeBots(n, takenNames = [], level = 0, rng = Math.random) {
       name: names[i % names.length],
       color: pick(COLORS),
       accent: pick(COLORS),
-      hat: rng() < 0.2 ? 'none' : pick(HATS),
+      hat: rng() < 0.2 ? 'none' : rng() < 0.72 ? pick(FREE_HATS.slice(1)) : pick(PREMIUM_HATS),
+      look: botLook(rng),
       isPlayer: false,
       skill: Math.min(0.98, rand(0.25 + level * 0.07, 0.95 + level * 0.006)),
       speed: rand(6.7, 7.45) + level * 0.04,

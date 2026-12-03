@@ -77,9 +77,42 @@ Tips:
 
 ## The main lobby
 
-The main menu is a lobby with your peanut standing in the middle.
+The main menu is a fairground on a floating island at sunset. Your peanut stands on a light-up turntable in the middle, and the other peanuts wander between the Ferris wheel, the Bean Shop stall and the big top while searchlights sweep the sky.
 
 - **Player card** (top left): your name, rank badge, progress to the next division, RP, MMR and wins. Click it to open your full card: your rank now, your peak rank (the highest you've reached), the ladder of tiers with both marked, your MMR, ranked matches, wins and win rate, and **Your records**.
+- **Shop** (with your Beans next to it): spend Beans on cosmetics. See [Beans and the Shop](#beans-and-the-shop).
+- **Customize**: change your name, color and hat, and pick the skin, face, back and trail you wear from the ones you own. Your peanut updates as you go. **Get more in the Shop** takes you to the Shop.
+- **Practice**: play any of the twelve maps on its own against bots (the cards mark the ones only Ranked or only Unranked shows play), with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
+- **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
+- **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
+- **How to play**: the rounds, the controls and the ranked rules.
+- **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
+- **Version badge** (bottom left, or under the menu buttons on a phone): the version you're running. A green dot and **Latest version** mean you're up to date. If a newer version has come out, it turns yellow and says so: press **Update** to load it. **What's new** lists what changed in your version.
+
+### Beans and the Shop
+
+Beans are the game's money. You start with 200, and every show you play pays more when your show ends, whether you won it or got knocked out. Practice doesn't pay.
+
+| You | Beans |
+| --- | --- |
+| Played a show | 15 |
+| Got through a round | 25 each |
+| Won the crown | 75 |
+| Played your first show of the day | 50 extra |
+
+The results screen shows what you earned and your new total.
+
+The Shop sells 44 cosmetics of five kinds:
+
+- **Hats**: 12 to buy, from a traffic cone to a royal crown. The 8 hats from before stay free.
+- **Skins**: patterns on your shell, like racing stripes, zebra, galaxy, lava or solid gold.
+- **Faces**: shades, a mustache, a monocle, heart glasses, a visor and more.
+- **Backs**: a backpack, a balloon, a turtle shell, a cape, angel wings, a jetpack or dragon wings.
+- **Trails**: bubbles, sparkles, confetti, fire or a rainbow behind you when you run and jump.
+
+Each item is Common, Rare, Epic or Legendary, and costs more the rarer it is. Click anything to try it on your peanut (it turns round to show off backs), then press **Buy** and it goes straight on. Three **Daily deals** are 30% off, and they change at midnight. Your party and players online see what you're wearing.
+
+Your Beans and what you've bought are saved in your browser, like your records. They don't move to another browser or device.
 
 ### Personal records
 
@@ -90,17 +123,10 @@ Your best on each map is saved in your browser, and it counts in every mode: sho
 - **Finals**: how many times you grabbed the Golden Star, and your fastest grab.
 
 Beat a best and the game cheers it as a **New personal best!** The player card also counts the shows you've played to the end and your crowns (shows won). The practice cards show your best on each map.
-- **Practice**: play any of the twelve maps on its own against bots (the cards mark the ones only Ranked or only Unranked shows play), with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
-- **Customize**: change your name, colour and hat. Your peanut updates as you go.
-- **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
-- **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
-- **How to play**: the rounds, the controls and the ranked rules.
-- **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
-- **Version badge** (bottom left, or under the menu buttons on a phone): the version you're running. A green dot and **Latest version** mean you're up to date. If a newer version has come out, it turns yellow and says so: press **Update** to load it. **What's new** lists what changed in your version.
 
 ### Leaderboard
 
-The leaderboard needs the game opened in Claude, where it's shared by everyone who can play that copy. You get on it once you've played a ranked match. Only your name, colour, hat, RP, MMR, wins and match count are shared. Anywhere else, the board shows only you.
+The leaderboard needs the game opened in Claude, where it's shared by everyone who can play that copy. You get on it once you've played a ranked match. Only your name, color, hat, RP, MMR, wins and match count are shared. Anywhere else, the board shows only you.
 
 ## Playing online on the website
 
@@ -114,7 +140,7 @@ Anyone who opens **https://nickypeakin.github.io/lmaobeans/** can play with anyo
 How it works: the game talks to a free public MQTT server (`broker.emqx.io`, with `broker.hivemq.com` as a backup) over a secure WebSocket, using topics under `lmaobeans/v1/`. Each player repeats their presence every few seconds, and a party match is kept in step the same way as in Claude: the leader's game hosts it. The code is in `src/relay.js`.
 
 Things to know:
-- The server is public, so anyone can read what goes through it: your name, colour, hat, RP and where your peanut is. Use a nickname, not your real name. Your browser keeps a random player id so other players can tell you apart; nothing else about you is sent.
+- The server is public, so anyone can read what goes through it: your name, color, hat, the cosmetics you're wearing, RP and where your peanut is. Use a nickname, not your real name. Your browser keeps a random player id so other players can tell you apart; nothing else about you is sent.
 - Players aren't verified the way they are in Claude, so someone could pretend to be someone else. It's a game, so the worst they can do is mess about in a match.
 - Some school, work and public networks block the server. The Online tab then says it can't connect, and you play with bots.
 - It's a free service with no promises: if it's down, the game carries on offline.
@@ -129,7 +155,7 @@ Friends and parties work when the game is open in Claude. Everyone who plays nee
 - **Queueing together**: the leader picks Ranked or Unranked and presses Play. Everyone in the party drops into the same lobby and plays the same 24-peanut match, with bots filling the other spots. In Ranked, the bots match the highest-ranked player in the party, and each player gains or loses their own RP and MMR.
 - **Leaving**: leave a party from the party strip above the Play button or from the Friends tab. The leader can remove players. If someone quits a party match, a bot takes over their peanut. If the leader quits, the match ends for everyone with no MMR lost.
 
-The leader's game hosts the match: it runs the bots, the rules and the meteors, and shares them through Claude's live room. Each player's own peanut runs on their own screen, so controls feel instant. A party match keeps going while you have the pause menu open. Only your name, colour, hat, RP and the people you've added are saved for friends.
+The leader's game hosts the match: it runs the bots, the rules and the meteors, and shares them through Claude's live room. Each player's own peanut runs on their own screen, so controls feel instant. A party match keeps going while you have the pause menu open. Only your name, color, hat, RP and the people you've added are saved for friends.
 
 ## Ranked and Unranked
 
@@ -197,7 +223,7 @@ Fall off in a race or a final and you're put back at your last checkpoint. There
 - **Comet Causeway** (Ranked only): hop the bobbing moons, dodge the comet shower, slip through the sliding asteroids and ride the gravity pads up to the star.
 - **Pillow Peak** (Unranked only): duck the swinging pillows, slip between the sliding pillow walls, ride the shaking duvet and bounce up the trampolines to the star, with two pillows circling it.
 
-If you're eliminated, you can keep spectating or head back to the menu. Your name, colour, hat and mute setting are saved in your browser.
+If you're eliminated, you can keep spectating or head back to the menu. Your name, color, hat, cosmetics and mute setting are saved in your browser.
 
 ## Project layout
 
@@ -212,6 +238,9 @@ src/
   game.js             tournament flow, rounds, camera and HUD wiring
   physics.js          sphere-vs-box/cylinder/sphere collisions, moving platforms
   character.js        peanut model (two-lobed shell, arms, legs), movement, tackles
+  cosmetics.js        the Shop's catalog and how each hat, skin, face, back and trail is built
+  wallet.js           Beans, what you own, daily deals and what a show pays (saved in the browser)
+  shop.js             the Shop panel: item pictures, try-on, buying
   ai.js               bot brains (racing, gap jumping, hazard timing, survival)
   camera.js           third-person camera that dodges walls and signs
   input.js            keyboard and mouse, game controllers and touch controls
@@ -230,7 +259,7 @@ src/
   names.js, ui.js, utils.js
   levels/
     level.js          base class and building helpers
-    menuStage.js      island behind the main menu
+    menuStage.js      the fairground behind the main menu
     lobby.js          pre-game lobby plaza
     wobbleRun.js      round 1 (race)
     sundaeSplit.js    round 1 (race)
@@ -255,7 +284,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=18`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=19`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.

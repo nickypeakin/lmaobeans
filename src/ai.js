@@ -398,7 +398,7 @@ export class Brain {
         return;
       }
       c.move.set(0, 0, 0);
-      c.facing = dampAngle(c.facing, 0, 4, dt);
+      c.facing = dampAngle(c.facing, c === c.game.preview ? c.game.previewFace : 0, 4, dt);
       if (this.hopTimer <= 0) {
         this.hopTimer = rand(2.5, 5);
         c.jump();

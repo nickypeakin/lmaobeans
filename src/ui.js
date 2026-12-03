@@ -1,4 +1,6 @@
-import { COLORS, HATS } from './names.js';
+import { COLORS } from './names.js';
+import { ITEMS, ALL_HATS, LOOK_SLOTS, RARITY, itemFor, nameOf } from './cosmetics.js';
+import { Shop, beanAmount } from './shop.js';
 import { TIERS, RP, rankOf, nextName, badgeSVG, fmtRP } from './ranked.js';
 
 /** A new element with an optional class and text (never HTML). */
@@ -21,17 +23,6 @@ function button(label, cls, onClick, title = '') {
   b.addEventListener('click', onClick);
   return b;
 }
-
-const HAT_LABELS = {
-  none: 'None',
-  party: 'Party',
-  propeller: 'Propeller',
-  tophat: 'Top hat',
-  leaf: 'Sprout',
-  horns: 'Horns',
-  bow: 'Bow',
-  antenna: 'Antenna',
-};
 
 /** All DOM overlays: menu, HUD, intro cards, results and pause. */
 /** The same instruction for keyboard and mouse, controller and touch. */
@@ -56,6 +47,8 @@ export class UI {
     this.partyKey = '';
     this.friendsKey = '';
     this.confirmRemove = null;
+    this.shop = new Shop(this, game);
+    this.onSettings = () => {};
   }
 
   show(id) {
@@ -70,6 +63,10 @@ export class UI {
 
   buildMenu(settings, { onChange, onPlay, onMode, onOnline, onCancelSearch }) {
     this.onMode = onMode;
+    this.onSettings = (s) => {
+      onChange(s);
+      this.renderCustomize();
+    };
     this.onOnline = onOnline;
     this.onCancelSearch = onCancelSearch;
     this.buildRankedHow();
@@ -121,20 +118,9 @@ export class UI {
       });
       sw.appendChild(b);
     }
-    const hats = this.$('hat-buttons');
-    hats.innerHTML = '';
-    for (const h of HATS) {
-      const b = document.createElement('button');
-      b.className = 'chip' + (h === settings.hat ? ' on' : '');
-      b.textContent = HAT_LABELS[h] || h;
-      b.addEventListener('click', () => {
-        settings.hat = h;
-        hats.querySelectorAll('.chip').forEach((x) => x.classList.remove('on'));
-        b.classList.add('on');
-        onChange(settings);
-      });
-      hats.appendChild(b);
-    }
+    this.renderCustomize();
+    this.$('to-shop').addEventListener('click', () => this.openPanel('shop'));
+    this.shop.updateBalance();
     const gfx = this.$('gfx-buttons');
     gfx.innerHTML = '';
     for (const [mode, label] of [
@@ -159,6 +145,45 @@ export class UI {
     this.$('mute-btn').addEventListener('click', () => this.g.toggleMute());
     this.$('pause-btn').addEventListener('click', () => this.g.togglePause());
     this.setMuted(settings.muted);
+  }
+
+  /** Customize: everything you own, ready to wear. */
+  renderCustomize() {
+    const s = this.g.settings;
+    const w = this.g.wallet;
+    const chip = (slot, id, box) => {
+      const on = slot === 'hat' ? s.hat === id : s.look[slot] === id;
+      const b = el('button', 'chip' + (on ? ' on' : ''), nameOf(slot, id));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      const it = itemFor(slot, id);
+      if (it) {
+        b.classList.add('rar');
+        b.style.setProperty('--rar', RARITY[it.rarity].color);
+        b.title = `${it.name} (${RARITY[it.rarity].name})`;
+      }
+      b.addEventListener('click', () => {
+        if (slot === 'hat') s.hat = id;
+        else s.look[slot] = id;
+        this.onSettings(s);
+      });
+      box.appendChild(b);
+    };
+    const hats = this.$('hat-buttons');
+    hats.textContent = '';
+    for (const h of ALL_HATS) if (w.owns('hat', h)) chip('hat', h, hats);
+    const rows = this.$('look-rows');
+    rows.textContent = '';
+    const label = { skin: 'Skin', face: 'Face', back: 'Back', trail: 'Trail' };
+    for (const slot of LOOK_SLOTS) {
+      rows.appendChild(el('div', 'field-label', label[slot]));
+      const box = el('div', 'chips');
+      chip(slot, 'none', box);
+      const owned = ITEMS.filter((it) => it.slot === slot && w.owns(slot, it.id));
+      for (const it of owned) chip(slot, it.id, box);
+      if (!owned.length) box.appendChild(el('span', 'chip-note', 'None yet: the Shop has some.'));
+      rows.appendChild(box);
+    }
   }
 
   /** The Unranked / Ranked picker above the Play button. */
@@ -405,9 +430,13 @@ export class UI {
   }
 
   openPanel(name) {
+    const was = this.panel;
     this.panel = name;
     this.measureNav();
-    for (const id of ['profile', 'practice', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    for (const id of ['profile', 'shop', 'practice', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    if (was === 'shop' && name !== 'shop') this.shop.hide();
+    if (name === 'shop' && was !== 'shop') this.shop.show();
+    if (name === 'customize') this.renderCustomize();
     const card = this.$('player-card');
     card.classList.toggle('open', name === 'profile');
     card.setAttribute('aria-expanded', name === 'profile' ? 'true' : 'false');
@@ -421,6 +450,16 @@ export class UI {
       this.confirmRemove = null;
       this.renderFriends();
     }
+  }
+
+  /** The clear strip between the menu buttons and the Shop panel (px from the top), for the camera on phones. */
+  shopWindow() {
+    const nav = document.querySelector('.menu-nav');
+    const panel = this.$('panel-shop');
+    if (!nav || !panel) return null;
+    const top = nav.getBoundingClientRect().bottom;
+    const bottom = panel.getBoundingClientRect().top;
+    return bottom - top > 60 ? [top, bottom] : null;
   }
 
   async loadBoard() {
@@ -892,7 +931,7 @@ export class UI {
     else acts.appendChild(button('Go offline', 'ghost', () => this.onOnline(false)));
     body.appendChild(acts);
     if (st !== 'online') {
-      body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name and colour. Use a nickname, not your real name.'));
+      body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name, color and outfit. Use a nickname, not your real name.'));
       return;
     }
 
@@ -963,7 +1002,7 @@ export class UI {
       inv.disabled = !canInvite || o.status === 'match';
       os.appendChild(row(o.color, o.name, sub, inv));
     }
-    body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name and colour. Use a nickname, not your real name.'));
+    body.appendChild(el('p', 'fr-note', 'Online play on this website goes through a free public server, so other players can see your name, color and outfit. Use a nickname, not your real name.'));
   }
 
   setMuted(m) {
@@ -1085,7 +1124,7 @@ export class UI {
     this.hide('intro');
   }
 
-  results({ title, cls = '', sub = '', list = [], buttons = [], ranked = null }) {
+  results({ title, cls = '', sub = '', list = [], buttons = [], ranked = null, beans = null }) {
     this.hide('pause');
     const t = this.$('res-title');
     t.textContent = title;
@@ -1103,6 +1142,7 @@ export class UI {
       l.appendChild(chip);
     }
     this.rankedSummary(ranked);
+    this.beansSummary(beans);
     const bb = this.$('res-buttons');
     bb.innerHTML = '';
     this.autoBtn = null;
@@ -1118,6 +1158,28 @@ export class UI {
       }
     }
     this.show('results');
+  }
+
+  /** What this show paid, in Beans. */
+  beansSummary(b) {
+    const box = this.$('res-beans');
+    box.textContent = '';
+    box.classList.toggle('hidden', !b);
+    if (!b) return;
+    const head = el('div', 'rb-head');
+    const amt = beanAmount(b.total, 'bean-amt big');
+    amt.lastChild.textContent = `+${amt.lastChild.textContent}`;
+    head.append(el('span', '', 'Beans earned'), amt);
+    box.appendChild(head);
+    for (const [label, n] of b.lines) {
+      const r = el('div', 'rb-row');
+      r.append(el('span', '', label), el('b', '', `+${n}`));
+      box.appendChild(r);
+    }
+    const bal = el('div', 'rb-row total');
+    bal.append(el('span', '', 'Your Beans'), beanAmount(b.balance));
+    box.appendChild(bal);
+    setTimeout(() => this.g.sound.coins(), 700);
   }
 
   /** The ranked part of the results panel: this round's RP, or the whole match once it's over. */

@@ -130,6 +130,20 @@ export class Sound {
     [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.25, { type: 'triangle', vol: 0.18, delay: i * 0.09 }));
     this.tone(1318, 1318, 0.5, { type: 'triangle', vol: 0.12, delay: 0.36 });
   }
+  /** Beans: a bright ka-ching. */
+  coins() {
+    [1318, 1760, 2093].forEach((f, i) => this.tone(f, f, 0.14, { type: 'square', vol: 0.05, delay: i * 0.07 }));
+    this.tone(2637, 2637, 0.35, { type: 'triangle', vol: 0.08, delay: 0.2 });
+  }
+  /** Bought something in the Shop. */
+  buy() {
+    this.coins();
+    [659, 880, 1175].forEach((f, i) => this.tone(f, f, 0.22, { type: 'triangle', vol: 0.15, delay: 0.28 + i * 0.08 }));
+  }
+  /** Not enough Beans. */
+  nope() {
+    this.tone(330, 220, 0.18, { type: 'triangle', vol: 0.12 });
+  }
   eliminated() {
     [392, 370, 349, 262].forEach((f, i) =>
       this.tone(f, f * (i === 3 ? 0.9 : 0.98), i === 3 ? 0.8 : 0.32, { type: 'sawtooth', vol: 0.06, delay: i * 0.3 }),

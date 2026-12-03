@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, dampAngle, wrapAngle, rand } from './utils.js';
 import { collideSphere } from './physics.js';
 import { mat } from './materials.js';
+import { FREE_HATS, addPremiumHat, addFace, addBack, skinFor, TRAILS, cleanLook } from './cosmetics.js';
 
 export const GRAVITY = 27;
 export const JUMP_SPEED = 9.6; // apex ~1.7m
@@ -230,7 +231,9 @@ function nutFront(lx, y, out = 1) {
 }
 
 /** Builds a peanut character with arms and legs. Origin = centre of the physics sphere. */
-export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
+export function buildWobbler(color, hat = 'none', accent = '#ffffff', lookIn = null) {
+  const look = cleanLook(lookIn);
+  const skin = skinFor(look.skin, color);
   const root = new THREE.Group();
   const tilt = new THREE.Group();
   root.add(tilt);
@@ -238,6 +241,22 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   tilt.add(squash);
 
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, bumpMap: shellBump(), bumpScale: 1.4 });
+  if (skin) {
+    bodyMat.color.set('#ffffff');
+    bodyMat.map = skin.map;
+    if (skin.metal) {
+      bodyMat.metalness = 0.55;
+      bodyMat.roughness = 0.28;
+      bodyMat.emissive.set('#5a3d00');
+      bodyMat.emissiveIntensity = 0.3;
+      bodyMat.bumpScale = 0.6;
+    }
+    if (skin.glow) {
+      bodyMat.emissive.set('#ffffff');
+      bodyMat.emissiveMap = skin.emissiveMap;
+      bodyMat.emissiveIntensity = skin.glow;
+    }
+  }
   const body = new THREE.Mesh(geo('peanut', peanutGeometry), bodyMat);
   body.castShadow = true;
   squash.add(body);
@@ -279,8 +298,8 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
     squash.add(cheek);
   }
 
-  const limbMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.82), roughness: 0.45 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.5 });
+  const limbMat = new THREE.MeshStandardMaterial({ color: skin && skin.limb ? skin.limb : new THREE.Color(color).multiplyScalar(0.82), roughness: 0.45 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: skin && skin.shoe ? skin.shoe : new THREE.Color(color).multiplyScalar(0.55), roughness: 0.5 });
   const glove = mat('#ffffff', { roughness: 0.4 });
 
   // Legs pivot at the hips; each is a stubby capsule ending in a round shoe.
@@ -322,8 +341,13 @@ export function buildWobbler(color, hat = 'none', accent = '#ffffff') {
   hatGroup.position.y = HEAD_Y;
   hatGroup.scale.setScalar(0.7);
   squash.add(hatGroup);
-  const prop = addHat(hatGroup, hat, accent);
-  return { root, tilt, squash, body, eyes, legs, arms, prop };
+  let prop = null;
+  let hatParts = {};
+  if (FREE_HATS.includes(hat)) prop = addHat(hatGroup, hat, accent);
+  else hatParts = addPremiumHat(hatGroup, hat, accent) || {};
+  const faceParts = addFace(squash, look.face, accent);
+  const backParts = addBack(squash, look.back, accent);
+  return { root, tilt, squash, body, eyes, legs, arms, prop, hatParts, faceParts, backParts, look };
 }
 
 function makeNameTag(name, isPlayer) {
@@ -375,7 +399,10 @@ export class Character {
     this.name = participant.name;
     this.color = participant.color;
     this.isPlayer = !!participant.isPlayer;
-    this.mesh = buildWobbler(participant.color, participant.hat, participant.accent);
+    this.mesh = buildWobbler(participant.color, participant.hat, participant.accent, participant.look);
+    this.trail = TRAILS[this.mesh.look.trail] || null;
+    this.trailT = 0;
+    this.showcase = false; // the menu's try-on: show the trail off while standing still
     this.root = this.mesh.root;
     this.tag = makeNameTag(participant.name, this.isPlayer);
     this.tag.position.y = 1.65;
@@ -833,6 +860,7 @@ export class Character {
     m.eyes[1].scale.y = blink;
 
     if (m.prop) m.prop.rotation.y += dt * (this.grounded ? 6 : 26);
+    this.animateCosmetics(dt, time, hs);
 
     if (this.active) this.root.visible = this.invuln > 0 ? Math.floor(time * 16) % 2 === 0 : true;
   }
@@ -840,6 +868,50 @@ export class Character {
 
 const _d = new THREE.Vector3();
 const _nn = new THREE.Vector3();
+const _tp = new THREE.Vector3();
+
+Character.prototype.animateCosmetics = function (dt, time, hs) {
+  const m = this.mesh;
+  const air = !this.grounded;
+  const hp = m.hatParts;
+  if (hp.bob) hp.bob.position.y = 0.82 + Math.sin(time * 2.4 + this.blinkT) * 0.03;
+  const fp = m.faceParts;
+  if (fp.tails) fp.tails.rotation.x = -0.15 - Math.min(0.9, hs * 0.1) + Math.sin(time * 14) * 0.08 * Math.min(1, hs / 3);
+  const bp = m.backParts;
+  // Positive tips the hem backwards, clear of your bottom half; running and jumping lift it further.
+  if (bp.cape) bp.cape.rotation.x = damp(bp.cape.rotation.x, 0.3 + Math.min(0.95, hs * 0.12) + (air ? 0.25 : 0) + Math.sin(time * 9) * 0.05 * Math.min(1, hs / 3), 8, dt);
+  if (bp.balloon) {
+    bp.balloon.rotation.x = damp(bp.balloon.rotation.x, -0.3 - Math.min(0.7, hs * 0.08), 3, dt);
+    bp.balloon.rotation.z = 0.25 + Math.sin(time * 1.7 + this.walk * 0.1) * 0.12;
+  }
+  if (bp.wings) {
+    const flap = air ? Math.sin(time * 18) * 0.55 : Math.sin(time * 2.6) * 0.12;
+    bp.wings.forEach((w, i) => (w.rotation.y = (i ? 1 : -1) * (0.45 + flap)));
+  }
+  if (bp.flames) {
+    const f = air ? 1.3 + Math.random() * 0.5 : 0.35 + Math.random() * 0.15;
+    for (const fl of bp.flames) fl.scale.set(1, f, 1);
+  }
+  // Trails: only drawn when someone's here to see them.
+  const tr = this.trail;
+  if (!tr || !this.active || this.eliminated || !this.root.visible) return;
+  const moving = hs > 2.5 || (air && Math.abs(this.vel.y) > 1);
+  if (!moving && !this.showcase) return;
+  this.trailT += dt * tr.rate * (moving ? 1 : 0.6);
+  const parts = this.game && this.game.particles;
+  if (!parts) return;
+  while (this.trailT >= 1) {
+    this.trailT -= 1;
+    if (moving) _tp.set(this.pos.x - this.vel.x * 0.02, this.pos.y - 0.3, this.pos.z - this.vel.z * 0.02);
+    else {
+      const a = time * 4 + Math.random() * 0.6;
+      _tp.set(this.pos.x + Math.cos(a) * 0.85, this.pos.y - 0.35 + Math.random() * 0.9, this.pos.z + Math.sin(a) * 0.85);
+    }
+    const colors = tr.cycle ? [tr.colors[Math.floor(time * 8) % tr.colors.length]] : tr.colors;
+    const size = moving ? tr.size : [tr.size[0] * 0.7, tr.size[1] * 0.7]; // a lighter swirl while showing off
+    parts.emit(tr.sys, _tp, 1, { speed: 0.6, up: tr.up, spread: 0.18, life: tr.life, size, colors, gravity: tr.gravity, drag: 2.5, spin: 5 });
+  }
+};
 
 /** A dive that connects. Puppets belong to someone else: tell their owner instead. */
 function tackle(att, vic, n) {

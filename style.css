@@ -2359,3 +2359,387 @@ body[data-input='touch'] #spectate {
 .pf-map.none .pf-map-best {
   opacity: 0.5;
 }
+
+/* ------------------------------------------------------------ shop & beans */
+
+/* A little roasted bean: the currency's icon. */
+.bean-ico {
+  display: inline-block;
+  width: 0.78em;
+  height: 1.02em;
+  margin-right: 0.28em;
+  vertical-align: -0.16em;
+  border-radius: 50% 50% 46% 54% / 56% 56% 44% 44%;
+  background: radial-gradient(circle at 34% 28%, #ffe2a8 0 14%, transparent 16%),
+    linear-gradient(160deg, #e0a35a, #a8642a 70%, #87491c);
+  box-shadow: inset -1px -2px 0 rgba(90, 45, 10, 0.35);
+  transform: rotate(-24deg);
+  font-style: normal;
+}
+
+.bean-amt {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bean-amt.big {
+  font-size: 1.5rem;
+  color: #9a5a1c;
+}
+
+.nav-beans {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45em;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: #fff2d6;
+  color: #8a4f17;
+  font-size: 0.82rem;
+  line-height: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-btn.shop-btn {
+  background: linear-gradient(180deg, #fff7cf, #ffe27a);
+  box-shadow: 0 4px 0 #e0b93a;
+}
+
+.nav-btn.shop-btn.on {
+  background: linear-gradient(180deg, #ffd23f, #ffb21c);
+  color: var(--ink);
+}
+
+.nav-btn.shop-btn.on .nav-beans {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.bean-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  margin-right: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff2d6;
+  color: #8a4f17;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#panel-shop {
+  width: min(460px, calc(100vw - 32px));
+  padding-bottom: 0;
+}
+
+.shop-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.shop-h h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--purple);
+}
+
+.shop-left {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #8a7cb8;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-tabs {
+  margin: 14px 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.shop-grid.deals {
+  padding: 9px;
+  border-radius: 18px;
+  background: repeating-linear-gradient(-45deg, #fff4d4 0 12px, #ffecbd 12px 24px);
+}
+
+.shop-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 6px 6px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  box-shadow: 0 3px 0 rgba(42, 31, 77, 0.12), inset 0 0 0 2px var(--rar-bg, #eee);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.shop-card:hover,
+.shop-card:focus-visible {
+  transform: translateY(-2px);
+}
+
+.shop-card:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.shop-card.sel {
+  box-shadow: 0 3px 0 rgba(42, 31, 77, 0.12), inset 0 0 0 3px var(--rar);
+  transform: translateY(-2px);
+}
+
+.sc-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  background: var(--rar-bg);
+  border-bottom: 4px solid var(--rar);
+}
+
+.sc-name {
+  min-height: 2.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.sc-price,
+.sc-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #8a4f17;
+}
+
+.sc-price s {
+  color: #a99ccc;
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.sc-tag {
+  color: #6a5b98;
+}
+
+.sc-tag.on {
+  color: #19a06c;
+}
+
+.sc-off {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #c93c7d;
+  transform: rotate(8deg);
+}
+
+.shop-detail {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px -18px 0;
+  padding: 12px 18px 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), #fff 30%);
+  border-top: 2px solid #efeafc;
+}
+
+.shop-detail p {
+  margin: 0;
+}
+
+.sd-hint {
+  font-weight: 700;
+}
+
+.sd-hint + .sd-earn {
+  margin-top: 2px;
+}
+
+.sd-earn {
+  font-size: 0.8rem;
+  color: #6a5b98;
+}
+
+.shop-detail:has(.sd-hint) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.sd-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sd-head b {
+  font-size: 1.1rem;
+}
+
+.sd-rar {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sd-text p {
+  font-size: 0.84rem;
+  color: #6a5b98;
+}
+
+.sd-btn {
+  flex-shrink: 0;
+  padding: 0.55em 1.1em;
+  font-size: 0.98rem;
+  white-space: nowrap;
+}
+
+.sd-btn.buy .bean-amt {
+  margin-left: 4px;
+}
+
+.sd-btn.buy .bean-ico {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.sd-btn.short {
+  color: #8a7cb8;
+  box-shadow: 0 5px 0 #e2dcf5;
+}
+
+/* Customize: shop items carry their rarity colour. */
+.chip.rar {
+  box-shadow: inset 3px 0 0 var(--rar);
+}
+
+.chip.rar.on {
+  box-shadow: inset 3px 0 0 var(--rar), 0 0 0 2px var(--purple);
+}
+
+.chip-note {
+  font-size: 0.82rem;
+  color: #8a7cb8;
+  align-self: center;
+}
+
+.link-btn {
+  margin: 12px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Results: what the show paid. */
+.res-beans {
+  margin: -4px auto 18px;
+  max-width: 400px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff6e2;
+  text-align: left;
+  animation: pop-in 0.5s 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.rb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  color: #8a4f17;
+}
+
+.rb-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #6a5b98;
+}
+
+.rb-row b {
+  color: #9a5a1c;
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-row.total {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 2px dashed #f1dfb8;
+  color: var(--ink);
+}
+
+@media (max-width: 520px) {
+  .shop-grid {
+    gap: 7px;
+  }
+
+  .sc-name {
+    font-size: 0.76rem;
+  }
+
+  .shop-detail {
+    flex-wrap: wrap;
+    margin: 12px -18px 0;
+  }
+}
+
+/* Phones and portrait screens: the Shop sits in the bottom half so you can see your peanut try things on. */
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  #panel-shop {
+    top: auto;
+    bottom: 10px;
+    max-height: min(56vh, calc(100vh - var(--nav-bottom, 136px) - 150px));
+  }
+}

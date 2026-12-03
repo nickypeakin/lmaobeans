@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Input } from './input.js';
 import { Records, fmtBest } from './records.js';
+import { Wallet } from './wallet.js';
+import { cleanLook, decodeLook, encodeLook } from './cosmetics.js';
 import { FollowCamera } from './camera.js';
 import { Sound } from './audio.js';
 import { Particles } from './particles.js';
@@ -81,12 +83,20 @@ const PARTY_SPOTS = [
 const SETTINGS_KEY = 'wobble-rumble-settings';
 
 function loadSettings() {
-  const def = { name: 'You', color: '#d9a668', hat: 'party', muted: false, mode: 'ranked' };
+  const def = { name: 'You', color: '#d9a668', hat: 'party', muted: false, mode: 'ranked', look: cleanLook(null) };
   try {
-    return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    const s = { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    s.look = cleanLook(s.look);
+    return s;
   } catch {
     return def;
   }
+}
+
+/** Takes off anything you're wearing that you don't own (a fiddled save, or a new browser). */
+function checkOwnership(s, wallet) {
+  if (!HATS.includes(s.hat) || !wallet.owns('hat', s.hat)) s.hat = 'none';
+  for (const slot of Object.keys(s.look)) if (!wallet.owns(slot, s.look[slot])) s.look[slot] = 'none';
 }
 
 function saveSettings(s) {
@@ -98,6 +108,18 @@ function saveSettings(s) {
 }
 
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+
+/** Frees a peanut's own materials. Shared ones (and skin textures, which are cached) stay. */
+function disposeChar(c) {
+  c.root.removeFromParent();
+  c.root.traverse((o) => {
+    const m = o.material;
+    if (!m || m.userData.shared) return;
+    for (const k of ['map', 'emissiveMap']) if (m[k] && !m[k].userData.shared) m[k].dispose();
+    m.dispose();
+  });
+}
 
 export class Game {
   constructor(canvas) {
@@ -111,6 +133,10 @@ export class Game {
     this.mapPicks = null;
     this.frameNo = 0;
     this.settings = loadSettings();
+    this.wallet = new Wallet(); // Beans and the cosmetics you've bought
+    checkOwnership(this.settings, this.wallet);
+    this.tryOn = null; // { hat, look } while trying something on in the Shop
+    this.previewFace = 0; // which way your menu peanut faces (turned round to show off backs)
     // Low graphics: no smoothing, no shadows, fewer pixels. Kinder to school and older computers.
     this.lowGfx = params.has('lowgfx') || this.settings.gfx === 'low';
     this.health = new Health(this, canvas);
@@ -213,6 +239,7 @@ export class Game {
     });
     this.ranked.setProfile(this.settings);
     this.menuShift = 0;
+    this.menuCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), ready: false }; // eased, so panels glide it
     this.refreshModes();
     this.ranked.onChange(() => {
       this.refreshModes();
@@ -258,6 +285,7 @@ export class Game {
     }
     if (++this.frameNo % this.renderEvery === 0 || window.__renderNow) {
       try {
+        if (this.state === 'menu') this.ui.shop.thumbs.frame(); // Shop pictures, drawn before the frame covers them
         this.renderer.render(this.scene, this.camera);
         this.health.afterRender();
       } catch (err) {
@@ -301,13 +329,7 @@ export class Game {
   removeChar(c) {
     const i = this.chars.indexOf(c);
     if (i >= 0) this.chars.splice(i, 1);
-    c.root.removeFromParent();
-    c.root.traverse((o) => {
-      if (o.material && !o.material.userData.shared) {
-        if (o.material.map) o.material.map.dispose();
-        o.material.dispose();
-      }
-    });
+    disposeChar(c);
   }
 
   /** Party match: the character for a participant index. */
@@ -328,6 +350,7 @@ export class Game {
       name: m.name,
       color: m.color,
       hat: m.hat,
+      look: cleanLook(m.look),
       accent: m.color === '#ffd23f' ? '#ff5fa2' : '#ffd23f',
       isPlayer: false,
       remote: true,
@@ -339,11 +362,14 @@ export class Game {
     };
   }
 
-  playerParticipant() {
+  /** You, as a participant. preview: the menu peanut, which wears whatever you're trying on in the Shop. */
+  playerParticipant(preview = false) {
+    const t = preview && this.tryOn;
     return {
       name: this.settings.name || 'You',
       color: this.settings.color,
-      hat: this.settings.hat,
+      hat: t ? t.hat : this.settings.hat,
+      look: cleanLook(t ? t.look : this.settings.look),
       accent: this.settings.color === '#ffd23f' ? '#ff5fa2' : '#ffd23f',
       isPlayer: true,
       speed: 7.6,
@@ -376,9 +402,10 @@ export class Game {
     this.state = 'menu';
     this.stateTime = 0;
     this.spectating = false;
-    this.preview = this.makeChar(this.playerParticipant());
+    this.preview = this.makeChar(this.playerParticipant(true));
     this.preview.place(0, 1.2, 0, 0);
     this.preview.brain = new Brain(this.preview, this.level, 'preview');
+    this.preview.showcase = true;
     makeBots(7).forEach((p, i) => {
       const c = this.makeChar(p);
       const a = Math.PI * (1.1 + (0.8 * i) / 6); // behind your peanut, away from the camera
@@ -396,7 +423,7 @@ export class Game {
     if (this.state !== 'menu' || !this.level) return;
     const party = this.net.party;
     const others = party ? party.members.filter((m) => !m.me).slice(0, PARTY_SPOTS.length) : [];
-    const key = others.map((m) => [m.peer, m.name, m.color, m.hat].join('|')).join(';');
+    const key = others.map((m) => [m.peer, m.name, m.color, m.hat, encodeLook(m.look)].join('|')).join(';');
     if (key === this.partyKey) return;
     this.partyKey = key;
     for (const c of this.partyChars) this.removeChar(c);
@@ -427,22 +454,43 @@ export class Game {
     return botLevel(this.ranked.rank, this.ranked.rec.mmr);
   }
 
+  /** The Shop: wear t ({ hat, look }) on the menu peanut only, or null to go back to your own look. */
+  setTryOn(t, showBack = false, refresh = true) {
+    const was = JSON.stringify(this.tryOn);
+    this.tryOn = t;
+    this.previewFace = t && showBack ? Math.PI * 0.82 : 0;
+    if (refresh && JSON.stringify(t) !== was) this.refreshPreview();
+  }
+
+  /** Confetti and a happy hop when you buy something. */
+  celebratePreview() {
+    const c = this.preview;
+    if (!c) return;
+    _v.copy(c.pos);
+    _v.y += 1.1;
+    this.particles.emit('confetti', _v, 46, {
+      speed: 3.2,
+      up: 5,
+      spread: 0.4,
+      life: [0.9, 1.6],
+      size: [0.5, 0.9],
+      colors: ['#ff5fa2', '#ffd23f', '#3ec6ff', '#7b5cff', '#4be3a1'],
+      gravity: -7,
+    });
+    c.jump();
+  }
+
   refreshPreview() {
     if (this.state !== 'menu' || !this.preview) return;
     const old = this.preview;
-    const c = new Character(this, this.playerParticipant());
+    const c = new Character(this, this.playerParticipant(true));
     this.level.group.add(c.root);
     c.place(old.pos.x, old.pos.y, old.pos.z, old.facing);
     c.brain = new Brain(c, this.level, 'preview');
+    c.showcase = true; // trails swirl round it while it stands still
     c.sqV = 6;
     this.chars[this.chars.indexOf(old)] = c;
-    old.root.removeFromParent();
-    old.root.traverse((o) => {
-      if (o.material && !o.material.userData.shared) {
-        if (o.material.map) o.material.map.dispose();
-        o.material.dispose();
-      }
-    });
+    disposeChar(old);
     this.preview = c;
     this.sound.init();
     this.sound.pop(0.6);
@@ -478,7 +526,7 @@ export class Game {
     const ready = party ? party.members.filter((m) => m.me || m.status === 'menu') : [];
     if (ready.length >= 2 && ready[0].me) {
       // Host a party match: you run the bots and the rules, your party plays along.
-      const roster = ready.slice(0, 4).map((m) => ({ peer: m.peer, uid: m.uid, name: m.name, color: m.color, hat: m.hat }));
+      const roster = ready.slice(0, 4).map((m) => ({ peer: m.peer, uid: m.uid, name: m.name, color: m.color, hat: m.hat, look: m.me ? this.settings.look : m.look }));
       const lvl = ranked ? Math.max(this.ownLevel(), ...ready.map((m) => (m.me ? 0 : m.bl))) : 0;
       const id = Math.random().toString(36).slice(2, 10);
       const seed = Math.floor(Math.random() * 2 ** 31);
@@ -515,6 +563,7 @@ export class Game {
       name: cleanName(a[2]),
       color: /^#[0-9a-f]{6}$/i.test(String(a[3])) ? String(a[3]) : '#ffd23f',
       hat: HATS.includes(a[4]) ? a[4] : 'none',
+      look: decodeLook(a[5]),
     }));
     if (!roster.some((m) => m.peer === this.net.myPeer)) return;
     const seed = Math.floor(Number(hs.seed)) || 1;
@@ -695,6 +744,7 @@ export class Game {
     this.ui.lobbyMsg(null);
     this.ui.touchStart(false);
     this.match = null;
+    this.payout = { paid: false, cleared: 0 }; // Beans for this show, paid when your show ends
     if (ranked) this.beginMatch();
     this.showRanked = ranked;
     this.mapPicks = ROUNDS.map((s) => Math.floor(Math.random() * poolFor(s, ranked).length));
@@ -1195,6 +1245,8 @@ export class Game {
       const youWon = champ && champ.isPlayer;
       const me = this.participants.find((p) => p.isPlayer);
       if (me) this.records.show(!!youWon);
+      const extra = pc && q.includes(pc) && L.type !== 'final' ? 1 : 0; // got through the round that ended it
+      const beans = me ? this.payShow(extra, !!youWon) : null;
       let buttons = [
         { label: 'Play again', primary: true, action: () => this.enterLobby() },
         { label: 'Main menu', action: () => this.enterMenu() },
@@ -1215,6 +1267,7 @@ export class Game {
         sub,
         list: champ ? [{ name: champ.name, color: champ.color, isPlayer: champ.isPlayer }] : [],
         ranked: this.rankedResults(),
+        beans,
         buttons,
       });
       this.autoNext = null;
@@ -1223,6 +1276,11 @@ export class Game {
     }
     const next = this.mapFor(this.round + 1).title;
     const playerIn = pc && q.includes(pc);
+    let beans = null;
+    if (pc && this.payout && !this.payout.paid) {
+      if (playerIn) this.payout.cleared++;
+      else beans = this.payShow(0, false); // out: your show is over, so it pays now
+    }
     const sub = `${q.length} of ${this.chars.length} peanuts advance to Round ${this.round + 2}: ${next}`;
     let buttons;
     if (sync && !sync.host) {
@@ -1247,10 +1305,19 @@ export class Game {
       sub,
       list,
       ranked: this.rankedResults(),
+      beans,
       buttons,
     });
     this.autoNext = buttons.some((b) => b.auto) ? (this.auto ? 1.5 : 10) : null;
     if (sync && !sync.host) this.autoNext = null;
+  }
+
+  /** Pays your Beans for this show (once). extra = one more round cleared. */
+  payShow(extra, crown) {
+    const pay = this.payout;
+    if (!pay || pay.paid || this.practice) return null;
+    pay.paid = true;
+    return this.wallet.payShow({ cleared: pay.cleared + extra, crown });
   }
 
   /** Remembers a new personal best for the results screen, and cheers it now. */
@@ -1285,6 +1352,7 @@ export class Game {
     if (this.net.party && this.net.party.members.length > 1) return;
     this.abandonMatch();
     this.practice = { id, M: allMaps(ROUNDS[slot]).find((M) => mapId(M) === id) };
+    this.payout = null; // practice never pays Beans
     this.sound.init();
     this.sound.setMuted(this.settings.muted);
     this.sound.startMusic();
@@ -1700,15 +1768,34 @@ export class Game {
     const target = wide && this.ui.panel ? 1.5 : 0;
     this.menuShift += (target - this.menuShift) * Math.min(1, dt * 6);
     const x = -this.menuShift;
-    if (wide) {
-      this.camera.position.set(x + sway, 1.65, 3.9);
-      this.camera.lookAt(x, 1.22, 0);
-    } else {
+    const pos = _v.set(x + sway, 1.8, 4.5);
+    const look = _v2.set(x, 1.35, 0);
+    const win = !wide && this.ui.panel === 'shop' ? this.ui.shopWindow() : null;
+    if (win) {
+      // The Shop covers the bottom half: frame your peanut in the gap above it.
+      const H = window.innerHeight;
+      const tanH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const d = clamp((2.1 * H) / (1.6 * Math.max(80, win[1] - win[0]) * tanH), 3.2, 12);
+      const dy = (0.5 - (win[0] + win[1]) / 2 / H) * 2 * d * tanH;
+      pos.set(sway * 0.5, 1.3, d);
+      look.set(0, 1.0 - dy, 0);
+    } else if (!wide) {
       // Step back a little when your party is standing beside you.
       const back = this.partyChars.length ? 2.2 : 0;
-      this.camera.position.set(sway, 1.75 + back * 0.2, 4.8 + back);
-      this.camera.lookAt(0, 1.05, 0);
+      pos.set(sway, 1.75 + back * 0.2, 4.8 + back);
+      look.set(0, 1.05, 0);
     }
+    const mc = this.menuCam;
+    if (!mc.ready || this.stateTime < 0.05) {
+      mc.pos.copy(pos);
+      mc.look.copy(look);
+      mc.ready = true;
+    }
+    const k = Math.min(1, dt * 5);
+    mc.pos.lerp(pos, k);
+    mc.look.lerp(look, k);
+    this.camera.position.copy(mc.pos);
+    this.camera.lookAt(mc.look);
     this.shadowFocus.set(0, 0, 0);
   }
 

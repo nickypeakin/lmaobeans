@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=18" />
+    <link rel="stylesheet" href="style.css?v=19" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -54,8 +54,9 @@
       <div id="player-card" class="pcard" role="button" tabindex="0" aria-label="Open your player card" aria-expanded="false"></div>
 
       <nav class="menu-nav" aria-label="Menu">
-        <button class="nav-btn" data-panel="practice">Practice</button>
+        <button class="nav-btn shop-btn" data-panel="shop">Shop<span id="nav-beans" class="nav-beans"></span></button>
         <button class="nav-btn" data-panel="customize">Customize</button>
+        <button class="nav-btn" data-panel="practice">Practice</button>
         <button class="nav-btn" data-panel="friends"><span id="friends-label">Friends</span><span id="friends-badge" class="nav-badge hidden"></span></button>
         <button class="nav-btn" data-panel="leaderboard">Leaderboard</button>
         <button class="nav-btn" data-panel="how">How to play</button>
@@ -99,13 +100,21 @@
           <span class="field-label">Your name</span>
           <input id="name-input" maxlength="12" autocomplete="off" spellcheck="false" />
         </label>
-        <div class="field-label">Colour</div>
+        <div class="field-label">Color</div>
         <div id="color-swatches" class="swatches"></div>
         <div class="field-label">Hat</div>
         <div id="hat-buttons" class="chips"></div>
+        <div id="look-rows"></div>
+        <button id="to-shop" class="link-btn" type="button">Get more in the Shop ›</button>
         <div class="field-label">Graphics</div>
         <div id="gfx-buttons" class="chips"></div>
         <p class="field-note">Low graphics runs better on school and older computers. Changing it restarts the game.</p>
+      </aside>
+
+      <aside id="panel-shop" class="side-panel shop-panel hidden" aria-label="Shop">
+        <header><h2>Shop</h2><span id="shop-beans" class="bean-pill" title="Your Beans"></span><button class="panel-close" aria-label="Close">✕</button></header>
+        <div id="shop-body" class="shop-body"></div>
+        <div id="shop-detail" class="shop-detail"></div>
       </aside>
 
       <aside id="panel-friends" class="side-panel hidden" aria-label="Friends and party">
@@ -132,6 +141,12 @@
           <p class="field-note">Each round's map is picked at random when a show starts, from the maps both modes share plus the one only that mode has. Everyone in a party gets the same maps.</p>
           <p>Want to learn a map first? <b>Practice</b> lets you play any of them on its own against bots, with no RP at stake. Your best times and places are saved on your player card.</p>
           <p>Fall off in a race or a final and you're back at your last <b>checkpoint</b>. Every map has plenty, and the game tells you each time you reach one.</p>
+          <h3>Beans and the Shop</h3>
+          <p>
+            Every show you play earns <b>Beans</b>: 15 for playing, 25 for each round you get through, 75 for a crown, and 50 extra for your first show each day.
+            Spend them in the <b>Shop</b> on hats, skins, faces, backs and trails. Click anything to try it on first. Three items a day are 30% off.
+            Your party sees what you're wearing.
+          </p>
           <h3>Playing online</h3>
           <p>
             On the LMAObeans website, <b>Play</b> first looks for other people who pressed Play (Quick Play). Up to 4 of you play the show together,
@@ -175,6 +190,7 @@
         <p id="res-sub"></p>
         <div id="res-list"></div>
         <div id="res-ranked" class="hidden"></div>
+        <div id="res-beans" class="res-beans hidden"></div>
         <div id="res-buttons"></div>
       </div>
     </div>
@@ -309,43 +325,46 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=18",
-          "./src/ai.js": "./src/ai.js?v=18",
-          "./src/audio.js": "./src/audio.js?v=18",
-          "./src/camera.js": "./src/camera.js?v=18",
-          "./src/character.js": "./src/character.js?v=18",
-          "./src/env.js": "./src/env.js?v=18",
-          "./src/game.js": "./src/game.js?v=18",
-          "./src/health.js": "./src/health.js?v=18",
-          "./src/input.js": "./src/input.js?v=18",
-          "./src/records.js": "./src/records.js?v=18",
-          "./src/relay.js": "./src/relay.js?v=18",
-          "./src/materials.js": "./src/materials.js?v=18",
-          "./src/names.js": "./src/names.js?v=18",
-          "./src/net.js": "./src/net.js?v=18",
-          "./src/netmatch.js": "./src/netmatch.js?v=18",
-          "./src/particles.js": "./src/particles.js?v=18",
-          "./src/physics.js": "./src/physics.js?v=18",
-          "./src/ranked.js": "./src/ranked.js?v=18",
-          "./src/ui.js": "./src/ui.js?v=18",
-          "./src/utils.js": "./src/utils.js?v=18",
-          "./src/version.js": "./src/version.js?v=18",
-          "./src/viewguard.js": "./src/viewguard.js?v=18",
-          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=18",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=18",
-          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=18",
-          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=18",
-          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=18",
-          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=18",
-          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=18",
-          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=18",
-          "./src/levels/level.js": "./src/levels/level.js?v=18",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=18",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=18",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=18",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=18",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=18",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=18"
+          "./src/main.js": "./src/main.js?v=19",
+          "./src/ai.js": "./src/ai.js?v=19",
+          "./src/audio.js": "./src/audio.js?v=19",
+          "./src/camera.js": "./src/camera.js?v=19",
+          "./src/character.js": "./src/character.js?v=19",
+          "./src/cosmetics.js": "./src/cosmetics.js?v=19",
+          "./src/env.js": "./src/env.js?v=19",
+          "./src/game.js": "./src/game.js?v=19",
+          "./src/health.js": "./src/health.js?v=19",
+          "./src/input.js": "./src/input.js?v=19",
+          "./src/records.js": "./src/records.js?v=19",
+          "./src/relay.js": "./src/relay.js?v=19",
+          "./src/materials.js": "./src/materials.js?v=19",
+          "./src/names.js": "./src/names.js?v=19",
+          "./src/net.js": "./src/net.js?v=19",
+          "./src/netmatch.js": "./src/netmatch.js?v=19",
+          "./src/particles.js": "./src/particles.js?v=19",
+          "./src/physics.js": "./src/physics.js?v=19",
+          "./src/ranked.js": "./src/ranked.js?v=19",
+          "./src/shop.js": "./src/shop.js?v=19",
+          "./src/ui.js": "./src/ui.js?v=19",
+          "./src/utils.js": "./src/utils.js?v=19",
+          "./src/version.js": "./src/version.js?v=19",
+          "./src/viewguard.js": "./src/viewguard.js?v=19",
+          "./src/wallet.js": "./src/wallet.js?v=19",
+          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=19",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=19",
+          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=19",
+          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=19",
+          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=19",
+          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=19",
+          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=19",
+          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=19",
+          "./src/levels/level.js": "./src/levels/level.js?v=19",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=19",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=19",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=19",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=19",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=19",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=19"
         }
       }
     </script>

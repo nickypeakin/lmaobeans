@@ -1,11 +1,11 @@
 {
-  "version": 18,
-  "date": "2026-12-02",
+  "version": 19,
+  "date": "2026-12-03",
   "notes": [
-    "Six new maps: Ranked and Unranked each get their own race, survival map and final (Gearworks, Syrup Surge, Comet Causeway in Ranked; Toybox Trek, Popcorn Pan, Pillow Peak in Unranked).",
-    "Bellyflop: press jump again in the air to flop forward.",
-    "The camera swings round arch signs so they don't block your view.",
-    "A new lobby: a merry-go-round cake, and a diving board onto a jelly for bellyflop practice.",
-    "Customize is now spelled the American way."
+    "A new main lobby: a fairground at sunset, with a Ferris wheel, the Bean Shop stall, a big top and a light-up turntable for your peanut.",
+    "Beans: earn them in every show (more for each round you get through, a crown, and your first show of the day).",
+    "The Shop: 44 cosmetics to buy with Beans (hats, skins, faces, backs and trails). Try anything on first, and check the three daily deals.",
+    "Customize lets you wear everything you own, and your party sees your outfit.",
+    "Customize says Color, the American way."
   ]
 }

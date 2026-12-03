@@ -1,4 +1,5 @@
 import { HATS, COLORS } from './names.js';
+import { encodeLook, decodeLook } from './cosmetics.js';
 import { openRelay, localUid, BROKERS } from './relay.js';
 
 /**
@@ -532,6 +533,7 @@ export class Net {
       n: cleanName(s.name),
       c: s.color,
       h: s.hat,
+      k: encodeLook(s.look),
       rp: this.g.ranked.rec.rp,
       bl: Math.round(this.g.ownLevel() * 100) / 100,
       st: this.status,
@@ -612,6 +614,7 @@ export class Net {
           name: cleanName(pr.n),
           color: cleanColor(pr.c),
           hat: cleanHat(pr.h),
+          look: decodeLook(pr.k),
           rp: num(pr.rp),
           bl: Math.min(5, Math.max(0, Number(pr.bl) || 0)),
           status: pr.st === 'match' ? 'match' : 'menu',
