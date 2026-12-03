@@ -1,10 +1,10 @@
 {
-  "version": 21,
+  "version": 22,
   "date": "2026-12-03",
   "notes": [
-    "A new main lobby: a simple studio. Your peanut stands big in the middle on a turning platform, against a soft violet and pink backdrop.",
-    "Friends in your party get little platforms that pop up beside yours, and the camera fits the whole party on screen.",
-    "With a panel open, your peanut moves into the space beside it instead of hiding behind it.",
-    "The lobby is much lighter on your computer (about a tenth of the drawing work), so it runs better on older and school machines."
+    "A new Settings panel (the \u2699\ufe0f button next to sound) with your camera, graphics and sound choices in one place.",
+    "You can turn off the camera swinging past signs: Camera: look past signs, On or Off. Off keeps the camera where you point it.",
+    "The same switch is in the pause menu (Esc) as Look past signs, so you can change it mid-match. Your choice is remembered.",
+    "Graphics moved from Customize into Settings."
   ]
 }

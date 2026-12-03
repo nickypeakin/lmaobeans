@@ -71,7 +71,7 @@ With a controller, **A** also presses **Play** on the menu, **Resume** when paus
 Tips:
 - Dive while you're in the air to stretch a jump.
 - Press jump twice to bellyflop: you belly-smack the floor with a thwack and bump nearby peanuts aside. Press jump again to get up quicker.
-- The camera swings over (or under) signs above the course so they don't block your view.
+- The camera swings over (or under) signs above the course so they don't block your view. If you'd rather it stayed put, turn off **Camera: look past signs** in Settings (the ⚙️ button), or **Look past signs** in the pause menu.
 - Diving into another peanut knocks them over.
 - You can stand on other players' heads.
 
@@ -284,7 +284,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=21`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=22`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
@@ -297,7 +297,7 @@ src/
 - `?round=2` starts the show at round 2 (or 3), so you can try a map without playing the rounds before it. Ignored in party matches.
 - `?lowfps` draws only every 12th frame, for running several copies at once in automated tests.
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
-- `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customize keeps it on.
+- `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Settings (the ⚙️ button) keeps it on.
 - `?online` turns on website online play (the public relay) on a local copy.
 - `?relay=ws://127.0.0.1:8883` uses an MQTT broker on this computer instead of the public ones, for testing (only `localhost` or `127.0.0.1` addresses are accepted). Separate several with commas to test players who reach different servers.
 - `?party=<code>` joins that party once connected. Party links use this.

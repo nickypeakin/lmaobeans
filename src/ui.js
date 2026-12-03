@@ -122,20 +122,7 @@ export class UI {
     this.renderCustomize();
     this.$('to-shop').addEventListener('click', () => this.openPanel('shop'));
     this.shop.updateBalance();
-    const gfx = this.$('gfx-buttons');
-    gfx.innerHTML = '';
-    for (const [mode, label] of [
-      ['high', 'High'],
-      ['low', 'Low'],
-    ]) {
-      const b = document.createElement('button');
-      b.className = 'chip' + ((this.g.lowGfx ? 'low' : 'high') === mode ? ' on' : '');
-      b.textContent = label;
-      b.addEventListener('click', () => {
-        if ((this.g.lowGfx ? 'low' : 'high') !== mode) this.g.setGraphics(mode);
-      });
-      gfx.appendChild(b);
-    }
+    this.renderSettings();
     this.$('play-btn').addEventListener('click', onPlay);
     this.$('friends-btn').addEventListener('click', () => this.openFriends());
     this.$('resume-btn').addEventListener('click', () => this.g.togglePause());
@@ -144,6 +131,7 @@ export class UI {
       this.g.enterMenu();
     });
     this.$('sound-btn').addEventListener('click', () => this.g.toggleMute());
+    this.$('cam-btn').addEventListener('click', () => this.g.setCamDodge(this.g.settings.camDodge === false));
     this.$('mute-btn').addEventListener('click', () => this.g.toggleMute());
     this.$('pause-btn').addEventListener('click', () => this.g.togglePause());
     this.setMuted(settings.muted);
@@ -435,7 +423,7 @@ export class UI {
     const was = this.panel;
     this.panel = name;
     this.measureNav();
-    for (const id of ['profile', 'shop', 'practice', 'customize', 'friends', 'leaderboard', 'how']) this.toggle(`panel-${id}`, id === name);
+    for (const id of ['profile', 'shop', 'practice', 'customize', 'friends', 'leaderboard', 'how', 'settings']) this.toggle(`panel-${id}`, id === name);
     if (was === 'shop' && name !== 'shop') this.shop.hide();
     if (name === 'shop' && was !== 'shop') this.shop.show();
     if (name === 'customize') this.renderCustomize();
@@ -1181,6 +1169,31 @@ export class UI {
     this.$('sound-btn').textContent = `Sound: ${m ? 'Off' : 'On'}`;
     this.$('mute-btn').textContent = m ? '🔇' : '🔊';
     this.$('menu-mute').textContent = m ? '🔇' : '🔊';
+    this.renderSettings();
+  }
+
+  /** The Settings panel's On/Off rows, and the camera button in the pause menu. */
+  renderSettings() {
+    const g = this.g;
+    const s = g.settings;
+    const row = (id, options, current, pick) => {
+      const box = this.$(id);
+      if (!box) return;
+      box.innerHTML = '';
+      for (const [value, label] of options) {
+        const b = el('button', 'chip' + (value === current ? ' on' : ''), label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', value === current ? 'true' : 'false');
+        b.addEventListener('click', () => value !== current && pick(value));
+        box.appendChild(b);
+      }
+    };
+    const dodge = s.camDodge !== false;
+    row('cam-sign-buttons', [[true, 'On'], [false, 'Off']], dodge, (v) => g.setCamDodge(v));
+    row('gfx-buttons', [['high', 'High'], ['low', 'Low']], g.lowGfx ? 'low' : 'high', (v) => g.setGraphics(v));
+    row('sound-buttons', [[true, 'On'], [false, 'Off']], !s.muted, () => g.toggleMute());
+    const cam = this.$('cam-btn');
+    if (cam) cam.textContent = `Look past signs: ${dodge ? 'On' : 'Off'}`;
   }
 
   setHud(on) {

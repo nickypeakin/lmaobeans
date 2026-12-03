@@ -2895,3 +2895,10 @@ body[data-input='touch'] #spectate {
     font-size: 0.9rem;
   }
 }
+
+/* The Settings gear in the menu bar: round like the sound button, purple while its panel is open. */
+.nav-btn.icon-btn {
+  padding: 0;
+  font-size: 1.05rem;
+  line-height: 1;
+}

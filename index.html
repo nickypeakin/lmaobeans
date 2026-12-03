@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=21" />
+    <link rel="stylesheet" href="style.css?v=22" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -60,6 +60,7 @@
         <button class="nav-btn" data-panel="friends"><span id="friends-label">Friends</span><span id="friends-badge" class="nav-badge hidden"></span></button>
         <button class="nav-btn" data-panel="leaderboard">Leaderboard</button>
         <button class="nav-btn" data-panel="how">How to play</button>
+        <button class="nav-btn icon-btn settings-btn" data-panel="settings" aria-label="Settings" title="Settings">⚙️</button>
         <button id="menu-mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
       </nav>
 
@@ -107,9 +108,22 @@
         <div id="hat-buttons" class="chips"></div>
         <div id="look-rows"></div>
         <button id="to-shop" class="link-btn" type="button">Get more in the Shop ›</button>
+      </aside>
+
+      <aside id="panel-settings" class="side-panel hidden" aria-label="Settings">
+        <header><h2>Settings</h2><button class="panel-close" aria-label="Close">✕</button></header>
+        <div class="field-label">Camera: look past signs</div>
+        <div id="cam-sign-buttons" class="chips" role="group" aria-label="Camera: look past signs"></div>
+        <p class="field-note">
+          On: when a sign over the course gets between the camera and your peanut, the camera swings over or under it so you can still see.
+          Off: the camera stays where you point it, and signs can block the view for a moment.
+        </p>
         <div class="field-label">Graphics</div>
-        <div id="gfx-buttons" class="chips"></div>
+        <div id="gfx-buttons" class="chips" role="group" aria-label="Graphics"></div>
         <p class="field-note">Low graphics runs better on school and older computers. Changing it restarts the game.</p>
+        <div class="field-label">Sound</div>
+        <div id="sound-buttons" class="chips" role="group" aria-label="Sound"></div>
+        <p class="field-note">You can change these in a match too: press <kbd>Esc</kbd> (or the pause button) for the pause menu.</p>
       </aside>
 
       <aside id="panel-shop" class="side-panel shop-panel hidden" aria-label="Shop">
@@ -206,6 +220,7 @@
         <p id="pause-note" class="hidden"></p>
         <button id="resume-btn" class="btn primary">Resume</button>
         <button id="sound-btn" class="btn">Sound: On</button>
+        <button id="cam-btn" class="btn">Look past signs: On</button>
         <button id="quit-btn" class="btn">Quit to menu</button>
       </div>
     </div>
@@ -330,46 +345,46 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=21",
-          "./src/ai.js": "./src/ai.js?v=21",
-          "./src/audio.js": "./src/audio.js?v=21",
-          "./src/camera.js": "./src/camera.js?v=21",
-          "./src/character.js": "./src/character.js?v=21",
-          "./src/cosmetics.js": "./src/cosmetics.js?v=21",
-          "./src/env.js": "./src/env.js?v=21",
-          "./src/game.js": "./src/game.js?v=21",
-          "./src/health.js": "./src/health.js?v=21",
-          "./src/input.js": "./src/input.js?v=21",
-          "./src/records.js": "./src/records.js?v=21",
-          "./src/relay.js": "./src/relay.js?v=21",
-          "./src/materials.js": "./src/materials.js?v=21",
-          "./src/names.js": "./src/names.js?v=21",
-          "./src/net.js": "./src/net.js?v=21",
-          "./src/netmatch.js": "./src/netmatch.js?v=21",
-          "./src/particles.js": "./src/particles.js?v=21",
-          "./src/physics.js": "./src/physics.js?v=21",
-          "./src/ranked.js": "./src/ranked.js?v=21",
-          "./src/shop.js": "./src/shop.js?v=21",
-          "./src/ui.js": "./src/ui.js?v=21",
-          "./src/utils.js": "./src/utils.js?v=21",
-          "./src/version.js": "./src/version.js?v=21",
-          "./src/viewguard.js": "./src/viewguard.js?v=21",
-          "./src/wallet.js": "./src/wallet.js?v=21",
-          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=21",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=21",
-          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=21",
-          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=21",
-          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=21",
-          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=21",
-          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=21",
-          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=21",
-          "./src/levels/level.js": "./src/levels/level.js?v=21",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=21",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=21",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=21",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=21",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=21",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=21"
+          "./src/main.js": "./src/main.js?v=22",
+          "./src/ai.js": "./src/ai.js?v=22",
+          "./src/audio.js": "./src/audio.js?v=22",
+          "./src/camera.js": "./src/camera.js?v=22",
+          "./src/character.js": "./src/character.js?v=22",
+          "./src/cosmetics.js": "./src/cosmetics.js?v=22",
+          "./src/env.js": "./src/env.js?v=22",
+          "./src/game.js": "./src/game.js?v=22",
+          "./src/health.js": "./src/health.js?v=22",
+          "./src/input.js": "./src/input.js?v=22",
+          "./src/records.js": "./src/records.js?v=22",
+          "./src/relay.js": "./src/relay.js?v=22",
+          "./src/materials.js": "./src/materials.js?v=22",
+          "./src/names.js": "./src/names.js?v=22",
+          "./src/net.js": "./src/net.js?v=22",
+          "./src/netmatch.js": "./src/netmatch.js?v=22",
+          "./src/particles.js": "./src/particles.js?v=22",
+          "./src/physics.js": "./src/physics.js?v=22",
+          "./src/ranked.js": "./src/ranked.js?v=22",
+          "./src/shop.js": "./src/shop.js?v=22",
+          "./src/ui.js": "./src/ui.js?v=22",
+          "./src/utils.js": "./src/utils.js?v=22",
+          "./src/version.js": "./src/version.js?v=22",
+          "./src/viewguard.js": "./src/viewguard.js?v=22",
+          "./src/wallet.js": "./src/wallet.js?v=22",
+          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=22",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=22",
+          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=22",
+          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=22",
+          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=22",
+          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=22",
+          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=22",
+          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=22",
+          "./src/levels/level.js": "./src/levels/level.js?v=22",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=22",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=22",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=22",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=22",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=22",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=22"
         }
       }
     </script>

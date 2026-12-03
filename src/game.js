@@ -1421,6 +1421,13 @@ export class Game {
     location.replace(url.toString());
   }
 
+  /** Settings: should the camera swing over (or under) signs that block your peanut? */
+  setCamDodge(on) {
+    this.settings.camDodge = !!on;
+    saveSettings(this.settings);
+    this.ui.renderSettings();
+  }
+
   toggleMute() {
     this.settings.muted = !this.settings.muted;
     saveSettings(this.settings);
@@ -1745,7 +1752,9 @@ export class Game {
   updateFollowCamera(dt) {
     const f = this.focusTarget();
     if (!f) return;
-    this.cam.update(dt, f.pos, this.input, this.level ? this.level.world : null, this.level ? this.level.camBlockers : null);
+    // Swinging past signs over the course can be turned off in Settings.
+    const blockers = this.level && this.settings.camDodge !== false ? this.level.camBlockers : null;
+    this.cam.update(dt, f.pos, this.input, this.level ? this.level.world : null, blockers);
     this.shadowFocus.copy(f.pos);
   }
 
