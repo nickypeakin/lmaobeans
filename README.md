@@ -44,7 +44,7 @@ Any other static server works too, for example `python3 -m http.server 8000`. Op
 
 The game is fully static, so GitHub Pages can host it. In the repo, go to **Settings → Pages**, set **Source** to **Deploy from a branch**, pick `claude/happy-darwin-xaypjw` and the `/ (root)` folder, then press **Save**. After a minute or two the game is at **https://nickypeakin.github.io/lmaobeans/**, and every push to that branch updates it.
 
-On the website, **Play** matches you with other people who are playing right now, and party links let you play with friends (see [Playing online on the website](#playing-online-on-the-website)). Your RP and MMR are kept in your browser. Friend lists and the shared leaderboard need Claude, so they only work in the Claude artifact.
+On the website, **Play** matches you with other people who are playing right now, and party codes let you play with friends (see [Playing online on the website](#playing-online-on-the-website)). Your RP and MMR are kept in your browser. Friend lists and the shared leaderboard need Claude, so they only work in the Claude artifact.
 
 The empty `.nojekyll` file tells Pages to serve the files as they are, without running them through Jekyll.
 
@@ -83,7 +83,7 @@ The main menu is a fairground on a floating island at sunset. Your peanut stands
 - **Shop** (with your Beans next to it): spend Beans on cosmetics. See [Beans and the Shop](#beans-and-the-shop).
 - **Customize**: change your name, color and hat, and pick the skin, face, back and trail you wear from the ones you own. Your peanut updates as you go. **Get more in the Shop** takes you to the Shop.
 - **Practice**: play any of the twelve maps on its own against bots (the cards mark the ones only Ranked or only Unranked shows play), with no RP won or lost. You get the field you'd usually have by that round (24 peanuts in a race, 16 in survival, 8 in a final). After the round, **Try again**, **Pick another map** or go back to the menu.
-- **Friends** (called **Online** on the website): your party, friend requests, friends and who's online right now. On the website: your connection, party links and who's online.
+- **Friends** (called **Online** on the website): your party and its code, friend requests, friends and who's online right now. On the website: your connection, your party and who's online. **Play with friends**, under the Play button, opens it at the party.
 - **Leaderboard**: every player's rank, RP and MMR, sorted by RP.
 - **How to play**: the rounds, the controls and the ranked rules.
 - **Mode and Play** (bottom right): choose Unranked or Ranked, then play.
@@ -133,16 +133,16 @@ The leaderboard needs the game opened in Claude, where it's shared by everyone w
 Anyone who opens **https://nickypeakin.github.io/lmaobeans/** can play with anyone else who has it open. There's nothing to sign up for.
 
 - **Quick Play**: press **Play** and the game spends about 8 seconds looking for other people who pressed Play in the same mode (Ranked or Unranked). Whoever started looking first hosts, and up to 4 of you drop into the same 24-peanut show, with bots in the other spots. Press **Start now** to stop looking and go, or **Cancel**. If nobody turns up, you play with bots as usual.
-- **Party links**: open the **Online** tab, press **Make a party link**, then **Copy** and send the link to friends. Opening it brings them straight into your party. The leader picks the mode and presses Play, the same as a party in Claude (see below).
+- **Party codes**: press **Play with friends** (under Play), then **Make a party**. You get a 6-character code like `K7P-Q2M`. Friends press Play with friends, type the code and press **Join**. You can also **Copy link** and send that: opening it brings them straight in, and pasting it into the code box works too. The leader picks the mode and presses Play, the same as a party in Claude (see below).
 - **Online now**: the Online tab lists who else has the game open. The party leader can **Invite** them.
 - **Go offline**: turns online play off (remembered in your browser). Play then starts a show with bots straight away. **Go online** turns it back on.
 
-How it works: the game talks to a free public MQTT server (`broker.emqx.io`, with `broker.hivemq.com` as a backup) over a secure WebSocket, using topics under `lmaobeans/v1/`. Each player repeats their presence every few seconds, and a party match is kept in step the same way as in Claude: the leader's game hosts it. The code is in `src/relay.js`.
+How it works: the game talks to two free public MQTT servers (`broker.emqx.io` and `broker.hivemq.com`) over secure WebSockets, using topics under `lmaobeans/v1/`. It stays connected to both and sends everything to each, numbering every message so the second copy is thrown away. That way two friends play together as long as they can both reach one of the servers, even if one server is down or blocked on someone's network. (Before v20 the game used whichever server answered first, so friends could end up on different servers without seeing each other.) Each player repeats their presence every few seconds, and a party match is kept in step the same way as in Claude: the leader's game hosts it. The code is in `src/relay.js`.
 
 Things to know:
 - The server is public, so anyone can read what goes through it: your name, color, hat, the cosmetics you're wearing, RP and where your peanut is. Use a nickname, not your real name. Your browser keeps a random player id so other players can tell you apart; nothing else about you is sent.
 - Players aren't verified the way they are in Claude, so someone could pretend to be someone else. It's a game, so the worst they can do is mess about in a match.
-- Some school, work and public networks block the server. The Online tab then says it can't connect, and you play with bots.
+- Some school, work and public networks block the servers. If both are blocked, the Online tab says it can't connect, and you play with bots. If only one is, it says you're connected to 1 of 2: you'll meet friends who can reach that one.
 - It's a free service with no promises: if it's down, the game carries on offline.
 - Online play only runs on the website (or a local copy opened with `?online`). The Claude artifact keeps using Claude's own connection, with friends and the shared leaderboard.
 
@@ -151,7 +151,7 @@ Things to know:
 Friends and parties work when the game is open in Claude. Everyone who plays needs to be able to open that copy of the game (share it from the Share menu).
 
 - **Adding friends**: the Friends tab lists everyone who has the game open right now under **Online now**. You can also add people from the Leaderboard with **+**. Once you've both added each other, you're friends. Requests you get show up with a badge on the Friends tab.
-- **Parties**: invite an online friend and a party starts, with you as its leader. They get an invite with **Join** and **Not now**. A party holds up to 4 players, and your party's peanuts stand next to yours on the menu stage.
+- **Parties**: press **Play with friends**, then **Make a party**, and tell friends the party code. They press Play with friends, type it and press **Join** (they don't need to be on your friend list). Or invite an online friend from the Friends tab: they get an invite with **Join** and **Not now**. A party holds up to 4 players, and your party's peanuts stand next to yours on the menu stage. The leader can remove anyone.
 - **Queueing together**: the leader picks Ranked or Unranked and presses Play. Everyone in the party drops into the same lobby and plays the same 24-peanut match, with bots filling the other spots. In Ranked, the bots match the highest-ranked player in the party, and each player gains or loses their own RP and MMR.
 - **Leaving**: leave a party from the party strip above the Play button or from the Friends tab. The leader can remove players. If someone quits a party match, a bot takes over their peanut. If the leader quits, the match ends for everyone with no MMR lost.
 
@@ -284,7 +284,7 @@ src/
 
 ### Publishing an update
 
-`index.html` stamps every script with a version number (`?v=19`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
+`index.html` stamps every script with a version number (`?v=20`) through its import map, so players' browsers fetch fresh files instead of cached ones. When you publish changes:
 
 1. Bump the number everywhere in `index.html` (it appears once per script, plus `style.css`), and add any new module to the import map.
 2. Set the same number in `version.json`, with the date and a short list of what's new. Anyone still on an older version sees the badge turn yellow with an **Update** button.
@@ -299,6 +299,6 @@ src/
 - `?diag` shows the 3D-view check's details (graphics chip, frames drawn, sampled pixels) even when nothing is wrong.
 - `?lowgfx` starts in low graphics for this visit only. The **Graphics** setting in Customize keeps it on.
 - `?online` turns on website online play (the public relay) on a local copy.
-- `?relay=ws://127.0.0.1:8883` uses an MQTT broker on this computer instead of the public one, for testing (only `localhost` or `127.0.0.1` addresses are accepted).
+- `?relay=ws://127.0.0.1:8883` uses an MQTT broker on this computer instead of the public ones, for testing (only `localhost` or `127.0.0.1` addresses are accepted). Separate several with commas to test players who reach different servers.
 - `?party=<code>` joins that party once connected. Party links use this.
 - `window.__game` exposes the game object in the browser console.

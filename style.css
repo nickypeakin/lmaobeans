@@ -1550,6 +1550,11 @@ body[data-input='touch'] #spectate {
     max-height: calc(100vh - var(--nav-bottom, 136px) - 20px);
   }
 
+  /* On a phone the panel sits over the Play box: solid, so the two don't show through each other. */
+  .side-panel {
+    background: #fff;
+  }
+
   .logo {
     font-size: 2.4rem;
     flex-direction: row;
@@ -2741,5 +2746,151 @@ body[data-input='touch'] #spectate {
     top: auto;
     bottom: 10px;
     max-height: min(56vh, calc(100vh - var(--nav-bottom, 136px) - 150px));
+  }
+}
+
+/* "Play with friends" under the Play button, and party codes */
+.friends-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 0.55em 1em;
+  font-size: 1.02rem;
+  color: var(--purple);
+  box-shadow: 0 4px 0 #cfc6ee, 0 6px 14px rgba(42, 31, 77, 0.14);
+}
+
+.friends-btn:active {
+  box-shadow: 0 1px 0 #cfc6ee, 0 3px 8px rgba(42, 31, 77, 0.2);
+}
+
+.fb-icon {
+  margin-right: 0.45em;
+}
+
+.fb-code {
+  margin-left: 0.3em;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--pink);
+}
+
+.code-box {
+  margin: 4px 0 8px;
+  padding: 12px 12px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff6cf, #ffefb0);
+  text-align: center;
+}
+
+.code-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a6a12;
+}
+
+.code-big {
+  margin: 2px 0 8px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  user-select: all;
+}
+
+.code-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.code-join {
+  margin-top: 14px;
+}
+
+.code-join-label {
+  display: block;
+  margin: 0 2px 5px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #4a3d78;
+}
+
+.code-join-row {
+  display: flex;
+  gap: 6px;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 2px solid #e2dbff;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.code-input::placeholder {
+  color: #c4bce0;
+}
+
+.code-input:focus {
+  outline: none;
+  border-color: var(--purple);
+}
+
+.code-err {
+  margin: 6px 2px 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #d63864;
+}
+
+.code-err:empty {
+  display: none;
+}
+
+.on-srv {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #7a6aa8;
+}
+
+/* Phones turned sideways (and other short screens): keep the Play box under the menu buttons. */
+@media (max-height: 460px) and (orientation: landscape) {
+  .play-box {
+    padding: 8px;
+  }
+
+  .kbm-note {
+    margin-bottom: 6px;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+  }
+
+  .mode-icon {
+    display: none;
+  }
+
+  .play-box .btn.big {
+    margin-top: 8px;
+    font-size: 1.25rem;
+  }
+
+  .friends-btn {
+    margin-top: 8px;
+    padding: 0.4em 1em;
+    font-size: 0.9rem;
   }
 }

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
-    <link rel="stylesheet" href="style.css?v=19" />
+    <link rel="stylesheet" href="style.css?v=20" />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -80,6 +80,7 @@
         <div id="party-strip" class="party-strip hidden" aria-label="Your party"></div>
         <div id="mode-cards" class="modes" role="radiogroup" aria-label="Game mode"></div>
         <button id="play-btn" class="btn primary big">Play</button>
+        <button id="friends-btn" class="btn friends-btn" type="button"><span class="fb-icon">👥</span>Play with friends</button>
       </div>
 
       <aside id="panel-profile" class="side-panel hidden" aria-label="Player card">
@@ -147,11 +148,15 @@
             Spend them in the <b>Shop</b> on hats, skins, faces, backs and trails. Click anything to try it on first. Three items a day are 30% off.
             Your party sees what you're wearing.
           </p>
-          <h3>Playing online</h3>
+          <h3>Playing with friends</h3>
           <p>
-            On the LMAObeans website, <b>Play</b> first looks for other people who pressed Play (Quick Play). Up to 4 of you play the show together,
-            with bots in the other spots. Playing with friends? Open the <b>Online</b> tab, make a party link and send it to them.
-            Online play there goes through a free public server, so other players can see your name: use a nickname.
+            Press <b>Play with friends</b> under the Play button, then <b>Make a party</b>. You get a party code like <b>K7P-Q2M</b>.
+            Your friends open the game, press Play with friends, type the code and press <b>Join</b>. Up to 4 of you can be in a party.
+            The leader picks Ranked or Unranked and presses Play, and everyone drops into the same show, with bots in the other spots.
+          </p>
+          <p>
+            On the LMAObeans website you can also send the party link instead of the code. With no party, <b>Play</b> first looks for other
+            people who pressed Play (Quick Play). Online play there goes through free public servers, so other players can see your name: use a nickname.
           </p>
           <h3>Controls</h3>
           <p>
@@ -325,46 +330,46 @@
       {
         "imports": {
           "three": "./vendor/three.module.min.js?v=r170",
-          "./src/main.js": "./src/main.js?v=19",
-          "./src/ai.js": "./src/ai.js?v=19",
-          "./src/audio.js": "./src/audio.js?v=19",
-          "./src/camera.js": "./src/camera.js?v=19",
-          "./src/character.js": "./src/character.js?v=19",
-          "./src/cosmetics.js": "./src/cosmetics.js?v=19",
-          "./src/env.js": "./src/env.js?v=19",
-          "./src/game.js": "./src/game.js?v=19",
-          "./src/health.js": "./src/health.js?v=19",
-          "./src/input.js": "./src/input.js?v=19",
-          "./src/records.js": "./src/records.js?v=19",
-          "./src/relay.js": "./src/relay.js?v=19",
-          "./src/materials.js": "./src/materials.js?v=19",
-          "./src/names.js": "./src/names.js?v=19",
-          "./src/net.js": "./src/net.js?v=19",
-          "./src/netmatch.js": "./src/netmatch.js?v=19",
-          "./src/particles.js": "./src/particles.js?v=19",
-          "./src/physics.js": "./src/physics.js?v=19",
-          "./src/ranked.js": "./src/ranked.js?v=19",
-          "./src/shop.js": "./src/shop.js?v=19",
-          "./src/ui.js": "./src/ui.js?v=19",
-          "./src/utils.js": "./src/utils.js?v=19",
-          "./src/version.js": "./src/version.js?v=19",
-          "./src/viewguard.js": "./src/viewguard.js?v=19",
-          "./src/wallet.js": "./src/wallet.js?v=19",
-          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=19",
-          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=19",
-          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=19",
-          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=19",
-          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=19",
-          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=19",
-          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=19",
-          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=19",
-          "./src/levels/level.js": "./src/levels/level.js?v=19",
-          "./src/levels/lobby.js": "./src/levels/lobby.js?v=19",
-          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=19",
-          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=19",
-          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=19",
-          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=19",
-          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=19"
+          "./src/main.js": "./src/main.js?v=20",
+          "./src/ai.js": "./src/ai.js?v=20",
+          "./src/audio.js": "./src/audio.js?v=20",
+          "./src/camera.js": "./src/camera.js?v=20",
+          "./src/character.js": "./src/character.js?v=20",
+          "./src/cosmetics.js": "./src/cosmetics.js?v=20",
+          "./src/env.js": "./src/env.js?v=20",
+          "./src/game.js": "./src/game.js?v=20",
+          "./src/health.js": "./src/health.js?v=20",
+          "./src/input.js": "./src/input.js?v=20",
+          "./src/records.js": "./src/records.js?v=20",
+          "./src/relay.js": "./src/relay.js?v=20",
+          "./src/materials.js": "./src/materials.js?v=20",
+          "./src/names.js": "./src/names.js?v=20",
+          "./src/net.js": "./src/net.js?v=20",
+          "./src/netmatch.js": "./src/netmatch.js?v=20",
+          "./src/particles.js": "./src/particles.js?v=20",
+          "./src/physics.js": "./src/physics.js?v=20",
+          "./src/ranked.js": "./src/ranked.js?v=20",
+          "./src/shop.js": "./src/shop.js?v=20",
+          "./src/ui.js": "./src/ui.js?v=20",
+          "./src/utils.js": "./src/utils.js?v=20",
+          "./src/version.js": "./src/version.js?v=20",
+          "./src/viewguard.js": "./src/viewguard.js?v=20",
+          "./src/wallet.js": "./src/wallet.js?v=20",
+          "./src/levels/sundaeSplit.js": "./src/levels/sundaeSplit.js?v=20",
+          "./src/levels/cloudClimb.js": "./src/levels/cloudClimb.js?v=20",
+          "./src/levels/gearworks.js": "./src/levels/gearworks.js?v=20",
+          "./src/levels/syrupSurge.js": "./src/levels/syrupSurge.js?v=20",
+          "./src/levels/cometCauseway.js": "./src/levels/cometCauseway.js?v=20",
+          "./src/levels/toyboxTrek.js": "./src/levels/toyboxTrek.js?v=20",
+          "./src/levels/popcornPan.js": "./src/levels/popcornPan.js?v=20",
+          "./src/levels/pillowPeak.js": "./src/levels/pillowPeak.js?v=20",
+          "./src/levels/level.js": "./src/levels/level.js?v=20",
+          "./src/levels/lobby.js": "./src/levels/lobby.js?v=20",
+          "./src/levels/menuStage.js": "./src/levels/menuStage.js?v=20",
+          "./src/levels/meteorMayhem.js": "./src/levels/meteorMayhem.js?v=20",
+          "./src/levels/puckPanic.js": "./src/levels/puckPanic.js?v=20",
+          "./src/levels/summitStar.js": "./src/levels/summitStar.js?v=20",
+          "./src/levels/wobbleRun.js": "./src/levels/wobbleRun.js?v=20"
         }
       }
     </script>

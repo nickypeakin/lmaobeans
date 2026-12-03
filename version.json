@@ -1,11 +1,11 @@
 {
-  "version": 19,
+  "version": 20,
   "date": "2026-12-03",
   "notes": [
-    "A new main lobby: a fairground at sunset, with a Ferris wheel, the Bean Shop stall, a big top and a light-up turntable for your peanut.",
-    "Beans: earn them in every show (more for each round you get through, a crown, and your first show of the day).",
-    "The Shop: 44 cosmetics to buy with Beans (hats, skins, faces, backs and trails). Try anything on first, and check the three daily deals.",
-    "Customize lets you wear everything you own, and your party sees your outfit.",
-    "Customize says Color, the American way."
+    "Play with friends: a new button under Play. Make a party and you get a short code like K7P-Q2M. Friends type it in and join you.",
+    "Party codes work on the website and inside Claude. On the website you can still send the party link instead.",
+    "Online play on the website now stays connected to both game servers at once, so friends no longer miss each other when they land on different ones.",
+    "If only one server works on your network, the Online tab tells you.",
+    "On phones, menu panels are solid so the Play box doesn't show through."
   ]
 }

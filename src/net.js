@@ -6,19 +6,21 @@ import { openRelay, localUid, BROKERS } from './relay.js';
  * Playing with other people. Inside Claude it uses Claude's live room (who has the
  * game open right now) and the artifact database (friend lists). On the website it
  * uses a free public relay instead (src/relay.js): no friend lists there, but Quick
- * Play matches you with whoever else pressed Play, and party links bring friends in.
+ * Play matches you with whoever else pressed Play, and party codes and links bring friends in.
  *
  * - The lobby room holds everyone with the game open; presence says who's online.
  * - Friends are mutual adds: each player keeps one public `social/<id>` document
  *   listing who they've added. Two players who added each other are friends.
- * - A party is a named room. The leader invites friends, picks the mode and
- *   starts; the leader's game then hosts the match for everyone in the party.
+ * - A party is a named room, named by its code. Friends join by typing the code (or
+ *   opening a link, or an invite). The leader picks the mode and starts; the
+ *   leader's game then hosts the match for everyone in the party.
  */
 
 export const PARTY_MAX = 4;
 const SEARCH_MIN = 8000; // ms Quick Play looks for players before starting
 const SEARCH_MAX = 15000; // ms at most, however many keep arriving
-const CODE_RE = /^[a-z0-9]{10}$/;
+// Party codes: 6 characters for parties friends join by typing the code, 10 for Quick Play.
+const CODE_RE = /^(?:[a-z0-9]{6}|[a-z0-9]{10})$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Text another player sent us: no control characters, short. */
@@ -40,11 +42,29 @@ function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
-function randomCode() {
-  const a = 'abcdefghijkmnpqrstuvwxyz23456789';
+/** A party code. No 0/O, 1/I/L, so it's easy to read out and type. */
+function randomCode(n = 10) {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
   let s = '';
-  for (let i = 0; i < 10; i++) s += a[Math.floor(Math.random() * a.length)];
+  for (const x of b) s += a[x % a.length];
   return s;
+}
+
+/** How a party code is shown and read out: K7P-Q2M. */
+export function showCode(code) {
+  const c = String(code || '').toUpperCase();
+  return c.length === 6 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
+}
+
+/** What someone typed or pasted (a code, with or without the dash, or a whole party link) as a code, or ''. */
+export function readCode(text) {
+  let t = String(text || '').trim();
+  const m = /[?&#]party=([A-Za-z0-9]+)/.exec(t);
+  if (m) t = m[1];
+  t = t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return CODE_RE.test(t) ? t : '';
 }
 
 export class Net {
@@ -141,11 +161,14 @@ export class Net {
     return location.hostname.endsWith('.github.io') || params.has('online') || params.has('relay');
   }
 
-  /** Which brokers to try. ?relay= may point at a broker on this computer, for testing. */
+  /** Which brokers to use. ?relay= may point at brokers on this computer (comma-separated), for testing. */
   static relayUrls() {
     const r = new URLSearchParams(location.search).get('relay');
-    if (r && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[A-Za-z0-9_\/-]*)?$/.test(r)) return [r];
-    return BROKERS;
+    const local = (r || '')
+      .split(',')
+      .filter((u) => /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[A-Za-z0-9_\/-]*)?$/.test(u))
+      .slice(0, 4);
+    return local.length ? local : BROKERS;
   }
 
   async connectRelay() {
@@ -434,7 +457,7 @@ export class Net {
   onInvite(m) {
     const d = m.data;
     if (!d || typeof d !== 'object' || d.to !== this.uid || !isId(m.by) || m.isMe) return;
-    if (!/^[a-z0-9]{10}$/.test(String(d.code))) return;
+    if (!CODE_RE.test(String(d.code))) return;
     if (!this.isFriend(m.by) && this.mode !== 'relay') return; // in Claude, only friends can invite you
     if (this.search) return; // busy finding a Quick Play match
     if (this.party && this.party.code === d.code) return;
@@ -475,7 +498,22 @@ export class Net {
 
   async createParty() {
     if (this.party) return;
-    await this.joinParty(randomCode(), null, this.uid);
+    await this.joinParty(randomCode(6), null, this.uid);
+  }
+
+  /**
+   * Join a friend's party by the code they read out (or a pasted link). Returns '' when
+   * on the way, or why not: 'bad' (not a code), 'same' (already in it), 'offline'.
+   */
+  async joinCode(text) {
+    const code = readCode(text);
+    if (!code) return 'bad';
+    if (this.party && this.party.code === code) return 'same';
+    if (!this.room || !this.ready) return 'offline';
+    if (this.search) this.cancelSearch();
+    if (this.party) await this.leaveParty();
+    await this.joinParty(code, null, null, false, { link: true, typed: true });
+    return '';
   }
 
   /**
@@ -499,8 +537,9 @@ export class Net {
       isLeader,
       leaderPeer: leaderPeer || (isLeader ? this.myPeer : null),
       leaderUid,
-      open: this.mode === 'relay', // website parties take anyone who has the code (link, Quick Play, invite)
+      open: true, // anyone who has the code gets in (typed, link, Quick Play, invite); the leader can remove people
       link: !!opts.link,
+      typed: !!opts.typed,
       quick: !!opts.quick,
       invited: new Set(),
       kicked: new Set(), // uids the leader removed
@@ -595,7 +634,12 @@ export class Net {
         if (!p.missingSince) p.missingSince = now;
         const grace = p.wasIn ? 4000 : 7000;
         if (now - p.missingSince > grace) {
-          if (!lead && p.link && !p.wasIn) return this.partyLost("Nobody's in that party any more. Ask your friend for a new link.");
+          if (!lead && p.link && !p.wasIn)
+            return this.partyLost(
+              p.typed
+                ? `No party with the code ${showCode(p.code)}. Check the code with your friend, and that they're still in the menu.`
+                : "Nobody's in that party any more. Ask your friend for a new link.",
+            );
           if (!lead) return this.partyLost('The party leader left, so the party ended.');
           return this.partyLost(p.wasIn ? 'You were removed from the party.' : 'That party is full.');
         }

@@ -4,6 +4,8 @@
  * uses inside Claude: presence, events, peers and named sub-rooms.
  *
  * - Everyone with the game open shares one lobby room; parties are rooms of their own.
+ * - It stays connected to both brokers and sends everything to each, so two friends who
+ *   can reach different ones (a busy server, a network that blocks one) still meet.
  * - Presence is repeated every few seconds; a peer we stop hearing from has left.
  * - The broker is public: anything sent here (names, colours, peanut positions) can be
  *   read by anyone, and anything that arrives is untrusted. The game checks it all, the
@@ -16,6 +18,7 @@ const LOBBY = '_lobby';
 const HEARTBEAT = 2500; // ms between presence repeats when nothing changed
 const EXPIRE = 8000; // ms without a word before a peer counts as gone
 const LOST_AFTER = 12000; // ms offline before rooms are told the connection is lost
+const BYE_GRACE = 6000; // ms: a peer one server says has gone is kept if the other heard them this recently
 const MAX_PAYLOAD = 12000;
 const PEER_RE = /^[a-z0-9]{12}$/;
 const UID_RE = /^[A-Za-z0-9_-]{8,40}$/;
@@ -259,7 +262,7 @@ class RelayRoom {
     this.name = name;
     this.seg = name || LOBBY;
     this.base = PREFIX + this.seg + '/';
-    this.others = new Map(); // peer -> {peer, by, presence, updatedAt, seen, obj}
+    this.others = new Map(); // peer -> {peer, by, presence, updatedAt, seen, via, ps, es, obj}
     this.mine = Object.freeze({});
     this.mineAt = Date.now();
     this.sentAt = 0;
@@ -304,9 +307,10 @@ class RelayRoom {
   async emit(topic, data) {
     if (this.gone) throw new Error('left');
     if (!TOPIC_RE.test(topic)) throw new Error('bad topic');
-    const text = JSON.stringify({ b: this.relay.uid, t: topic, d: data ?? null });
+    const r = this.relay;
+    const text = JSON.stringify({ b: r.uid, t: topic, d: data ?? null, s: r.nextSeq() });
     if (text.length > 4096) throw new Error('emit too big');
-    this.relay.mq && this.relay.mq.publish(this.base + 'e/' + this.relay.peer, text);
+    r.publish(this.base + 'e/' + r.peer, text);
   }
 
   /** Patch my presence (a null value removes that key) and share it. */
@@ -339,9 +343,9 @@ class RelayRoom {
 
   sendPresence() {
     const r = this.relay;
-    if (this.gone || !r.mq || !r.mq.open) return;
+    if (this.gone || !r.isOpen()) return;
     this.sentAt = Date.now();
-    r.mq.publish(this.base + 'p/' + r.peer, JSON.stringify({ b: r.uid, p: this.mine }));
+    r.publish(this.base + 'p/' + r.peer, JSON.stringify({ b: r.uid, p: this.mine, s: r.nextSeq() }));
   }
 
   /** Someone new: tell them about us soon (once, however many arrive together). */
@@ -379,7 +383,11 @@ class RelayRoom {
     }
   }
 
-  got(kind, peer, text) {
+  /**
+   * A message from `peer`, heard through server number `li`. Players on both servers send
+   * everything twice, so each message carries a number (s) and the second copy is dropped.
+   */
+  got(kind, peer, text, li) {
     let m;
     try {
       m = JSON.parse(text);
@@ -387,6 +395,7 @@ class RelayRoom {
       return;
     }
     if (!isPlain(m) || !UID_RE.test(String(m.b))) return;
+    const s = Number.isSafeInteger(m.s) && m.s > 0 ? m.s : 0; // 0: an older game that doesn't number them
     const now = Date.now();
     let e = this.others.get(peer);
     if (kind === 'x') {
@@ -394,25 +403,51 @@ class RelayRoom {
       return;
     }
     if (e && e.by !== m.b) return; // a peer id keeps its owner
+    let fresh = false;
     if (!e) {
       if (this.others.size >= 300) return;
-      e = { peer, by: m.b, presence: Object.freeze({}), updatedAt: now, seen: now, obj: null };
+      e = { peer, by: m.b, presence: Object.freeze({}), updatedAt: now, seen: now, via: [], ps: 0, es: new Set(), obj: null };
       this.others.set(peer, e);
-      this.build(e);
+      fresh = true;
       this.replySoon();
-      this.changed(true);
     }
     e.seen = now;
+    e.via[li] = now;
     if (kind === 'p') {
-      if (!isPlain(m.p)) return;
-      const key = JSON.stringify(m.p);
-      if (key === e.key) return;
-      e.key = key;
-      e.presence = Object.freeze(m.p);
-      e.updatedAt = now;
-      this.build(e);
-      this.changed();
+      // A newcomer's name and look arrive with them, not a moment later.
+      if (isPlain(m.p) && !(s && s <= e.ps)) {
+        if (s) e.ps = s;
+        const key = JSON.stringify(m.p);
+        if (key !== e.key) {
+          e.key = key;
+          e.presence = Object.freeze(m.p);
+          e.updatedAt = now;
+          if (!fresh) {
+            this.build(e);
+            this.changed();
+          }
+        }
+      }
+      if (fresh) {
+        this.build(e);
+        this.changed(true);
+      }
     } else if (kind === 'e') {
+      if (fresh) {
+        this.build(e);
+        this.changed(true);
+      }
+      if (s) {
+        if (e.es.has(s)) return;
+        e.es.add(s);
+        if (e.es.size > 400) {
+          let n = 200;
+          for (const old of e.es) {
+            e.es.delete(old);
+            if (--n <= 0) break;
+          }
+        }
+      }
       const set = this.msg.get(String(m.t));
       if (!set) return;
       const msg = Object.freeze({ topic: String(m.t), data: m.d, peer, by: m.b, isMe: m.b === this.relay.uid, sameTab: false, kind: 'viewer', guest: false });
@@ -424,6 +459,15 @@ class RelayRoom {
         }
       }
     }
+  }
+
+  /** A server says this peer lost its connection to it. Gone, unless we still hear them through the other one. */
+  bye(peer, uid, li) {
+    const e = this.others.get(peer);
+    if (!e || e.by !== uid) return;
+    e.via[li] = 0;
+    const now = Date.now();
+    if (!e.via.some((t) => t && now - t < BYE_GRACE)) this.drop(peer);
   }
 
   build(e) {
@@ -460,57 +504,113 @@ class RelayRoom {
   }
 }
 
+// ------------------------------------------------------------------ the relay
+
+/**
+ * Stays connected to every broker in the list at once and sends everything to all of
+ * them. Two friends are together as long as they share at least one server: one
+ * server being down, busy or blocked on someone's network doesn't split them up.
+ */
 class Relay {
   constructor(urls, uid) {
     this.urls = urls;
     this.uid = uid;
     this.peer = randomId(12);
-    this.mq = null;
+    this.links = urls.map((url, i) => ({ i, url, mq: null, retry: 0, timer: 0, dialing: false }));
     this.rooms = new Map();
     this.state = 'connecting'; // connecting | online | offline
     this.downSince = 0;
-    this.retry = 0;
     this.stopped = false;
+    this.seq = 0;
     this.onState = () => {};
+    this.firstUp = null;
     this.timer = setInterval(() => this.tick(), 1000);
-    this.url = null;
   }
 
-  async start() {
-    for (const url of this.urls) {
-      if (this.stopped) return false;
-      if (await this.dial(url)) {
-        this.url = url;
-        return true;
+  nextSeq() {
+    this.seq = (this.seq % 9007199254740000) + 1;
+    return this.seq;
+  }
+
+  /** Connected to at least one server. */
+  isOpen() {
+    return this.links.some((l) => l.mq && l.mq.open);
+  }
+
+  /** How many of the servers we're connected to, for the Online panel. */
+  servers() {
+    return { up: this.links.filter((l) => l.mq && l.mq.open).length, of: this.links.length };
+  }
+
+  publish(topic, text) {
+    let ok = false;
+    for (const l of this.links) if (l.mq && l.mq.open && l.mq.publish(topic, text)) ok = true;
+    return ok;
+  }
+
+  /** Dial every server at once. True as soon as one answers; false if none does. The rest keep trying. */
+  start() {
+    return new Promise((resolve) => {
+      this.firstUp = resolve;
+      let left = this.links.length;
+      for (const l of this.links) {
+        this.dial(l).then((ok) => {
+          if (ok) return;
+          left--;
+          if (this.stopped || (left === 0 && !this.isOpen())) {
+            if (this.firstUp === resolve) {
+              this.firstUp = null;
+              resolve(false);
+            }
+            return;
+          }
+          this.later(l);
+        });
       }
-    }
-    this.setState('offline');
-    return false;
+    });
   }
 
-  async dial(url) {
-    const mq = new Mqtt(url, 'lmb-' + this.peer + '-' + randomId(4), { topic: PREFIX + '_bye/' + this.peer, payload: this.uid });
+  async dial(l) {
+    if (l.mq || l.dialing || this.stopped) return !!l.mq;
+    l.dialing = true;
+    const mq = new Mqtt(l.url, 'lmb-' + this.peer + '-' + randomId(4), { topic: PREFIX + '_bye/' + this.peer, payload: this.uid });
     try {
       await mq.connect();
     } catch {
+      l.dialing = false;
       return false;
     }
+    l.dialing = false;
     if (this.stopped) {
       mq.close();
       return false;
     }
-    this.mq = mq;
-    mq.onMessage = (topic, text) => this.route(topic, text);
-    mq.onClose = () => this.dropped();
+    l.mq = mq;
+    l.retry = 0;
+    mq.onMessage = (topic, text) => this.route(topic, text, l.i);
+    mq.onClose = () => this.dropped(l, mq);
     mq.subscribe(PREFIX + '_bye/+');
-    for (const r of this.rooms.values()) {
-      mq.subscribe(r.base + '#');
-      r.sendPresence();
-    }
-    this.retry = 0;
+    for (const r of this.rooms.values()) mq.subscribe(r.base + '#');
+    for (const r of this.rooms.values()) if (Object.keys(r.mine).length) r.sendPresence();
     this.downSince = 0;
     this.setState('online');
+    if (this.firstUp) {
+      const done = this.firstUp;
+      this.firstUp = null;
+      done(true);
+    }
     return true;
+  }
+
+  /** Try this server again in a while (longer each time it fails, up to 20 s). */
+  later(l) {
+    if (this.stopped || l.timer || l.mq) return;
+    const wait = Math.min(20000, 1000 * 2 ** l.retry++);
+    l.timer = setTimeout(async () => {
+      l.timer = 0;
+      if (this.stopped || l.mq) return;
+      if (!(await this.dial(l))) this.later(l);
+    }, wait);
   }
 
   setState(st) {
@@ -519,43 +619,31 @@ class Relay {
     this.onState(st);
   }
 
-  dropped() {
-    this.mq = null;
+  dropped(l, mq) {
+    if (l.mq !== mq) return;
+    l.mq = null;
     if (this.stopped) return;
-    if (!this.downSince) this.downSince = Date.now();
-    this.setState('connecting');
-    const wait = Math.min(15000, 1000 * 2 ** this.retry++);
-    setTimeout(async () => {
-      if (this.stopped || this.mq) return;
-      const urls = this.url ? [this.url, ...this.urls.filter((u) => u !== this.url)] : this.urls;
-      for (const u of urls) {
-        if (this.stopped || this.mq) return;
-        if (await this.dial(u)) {
-          this.url = u;
-          return;
-        }
-      }
-      this.dropped();
-    }, wait);
+    if (!this.isOpen()) {
+      if (!this.downSince) this.downSince = Date.now();
+      this.setState('connecting');
+    }
+    this.later(l);
   }
 
-  route(topic, text) {
+  route(topic, text, li) {
     if (!topic.startsWith(PREFIX)) return;
     const parts = topic.slice(PREFIX.length).split('/');
     if (parts[0] === '_bye') {
       const peer = parts[1];
       if (parts.length !== 2 || !PEER_RE.test(peer) || peer === this.peer) return;
-      for (const r of this.rooms.values()) {
-        const e = r.others.get(peer);
-        if (e && e.by === text) r.drop(peer);
-      }
+      for (const r of this.rooms.values()) r.bye(peer, text, li);
       return;
     }
     if (parts.length !== 3) return;
     const [seg, kind, peer] = parts;
     if (!PEER_RE.test(peer) || peer === this.peer || !'pex'.includes(kind) || kind.length !== 1) return;
     const r = this.rooms.get(seg === LOBBY ? '' : seg);
-    if (r) r.got(kind, peer, text);
+    if (r) r.got(kind, peer, text, li);
   }
 
   room(name) {
@@ -564,10 +652,9 @@ class Relay {
     r = new RelayRoom(this, name);
     if (name) r.join = () => Promise.reject(new Error('only the lobby can open rooms'));
     this.rooms.set(name, r);
-    if (this.mq) {
-      this.mq.subscribe(r.base + '#');
-      r.sendPresence();
-    }
+    for (const l of this.links) if (l.mq && l.mq.open) l.mq.subscribe(r.base + '#');
+    // No announcement yet: the game sets its presence straight away, and an empty one
+    // would show up for a moment as a nameless "Player".
     return r;
   }
 
@@ -578,10 +665,8 @@ class Relay {
 
   leave(r) {
     if (r.gone) return;
-    if (this.mq) {
-      this.mq.publish(r.base + 'x/' + this.peer, JSON.stringify({ b: this.uid }));
-      this.mq.unsubscribe(r.base + '#');
-    }
+    this.publish(r.base + 'x/' + this.peer, JSON.stringify({ b: this.uid }));
+    for (const l of this.links) if (l.mq && l.mq.open) l.mq.unsubscribe(r.base + '#');
     r.gone = true;
     clearTimeout(r.notifyTimer);
     clearTimeout(r.replyTimer);
@@ -590,7 +675,7 @@ class Relay {
 
   tick() {
     const now = Date.now();
-    if (this.mq && this.mq.open) for (const r of this.rooms.values()) r.tick(now);
+    if (this.isOpen()) for (const r of this.rooms.values()) r.tick(now);
     else for (const r of this.rooms.values()) for (const [peer, e] of r.others) if (now - e.seen > EXPIRE) r.drop(peer);
     if (this.downSince && now - this.downSince > LOST_AFTER) {
       this.downSince = now; // tell them once per stretch
@@ -602,15 +687,19 @@ class Relay {
     this.stopped = true;
     clearInterval(this.timer);
     for (const r of [...this.rooms.values()]) this.leave(r);
-    if (this.mq) this.mq.close();
-    this.mq = null;
+    for (const l of this.links) {
+      clearTimeout(l.timer);
+      l.timer = 0;
+      if (l.mq) l.mq.close();
+      l.mq = null;
+    }
     this.setState('offline');
   }
 }
 
 /**
- * Connect to the first broker that answers. Resolves with { relay, lobby } (lobby has the
- * room API plus join()), or null when no broker can be reached.
+ * Connect to the public brokers (all of them, see Relay). Resolves with { relay, lobby }
+ * (lobby has the room API plus join()), or null when no broker can be reached.
  */
 export async function openRelay({ urls = BROKERS, uid = localUid(), onState } = {}) {
   const relay = new Relay(urls, uid);
